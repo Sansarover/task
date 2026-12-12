@@ -8,6 +8,9 @@ Notable changes. Newest first. Versions follow [semantic versioning](https://sem
 - Sounds: the synthesised sounds are gone. Ambient sounds (rain, waves, fire, brown noise, ticking clock) are audio files in `res/raw` (`amb_*`), looped without a gap using chained players; own tracks still work. The sound icon is now music notes, and the Sound and Insights buttons are spaced apart.
 - Chimes (`chime_*` in `res/raw`): a sound when a focus round or break ends, and a choice of sound for task and habit reminders (Settings, Reminders, Sound). The default is still the phone's ringtone. Each chosen sound gets its own notification channel, because Android fixes a channel's sound once created.
 - Focus tags have colours (tap the dot in the Focus settings). The Focus widget chart is stacked by tag colour and lists the top two tags.
+- Focus page: tag, task and timer are rows in one card (the tag opens a list); the settings use a segmented control, lists and rows instead of chip rows. Tags have a colour picker (tap a tag in the Focus settings).
+- Focus: the clock face is the same dial for the Pomodoro and the Open timer. The running screen is vertically centred and padded for the camera cut-out, the tag is plain text with its colour dot, and the dial and labels follow the theme's text colour on the page (so the light theme is readable).
+- Calendar (issue #19): a finished repeating task now stays on the date it was due, also when it was completed late. It adds no dots into the future (the next occurrence does that). Hidden when "Repeating tasks" or "Completed tasks" is off.
 - Widgets: data changes now send only the header picture and reload the list (`partiallyUpdateAppWidget`), and the Today panel is a tinted shape instead of a full-size picture on Android 12+. Full redraws remain for the widget's look, size, accent and the "Refresh widgets" button.
 
 ## 4.6.0 (2026-12-11)

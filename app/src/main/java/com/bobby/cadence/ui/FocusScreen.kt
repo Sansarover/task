@@ -1,6 +1,11 @@
 package com.bobby.cadence.ui
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.displayCutout
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
@@ -193,6 +198,7 @@ fun FocusScreen(
 
     // while a round is active the page turns into a calm full-screen timer, on your picture if you chose one
     val calm = state.active
+    val ink = if (calm) Color.White else C.Text
     val wall = rememberFocusWallpaper(settings.focusWallpaper && calm, settings.focusWallVer)
     Box(Modifier.fillMaxSize().background(if (calm) Color(0xFF0B0F14) else C.Bg)) {
         if (calm) {
@@ -203,7 +209,7 @@ fun FocusScreen(
                 Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(phaseColor.copy(alpha = 0.20f), Color(0xFF0B0F14)))))
             }
         }
-        Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
+        Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.statusBars.union(WindowInsets.displayCutout)).navigationBarsPadding()) {
             if (calm) {
                 Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                     Spacer(Modifier.size(44.dp))
@@ -227,8 +233,9 @@ fun FocusScreen(
                 }
             }
 
+            Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = if (calm) Alignment.Center else Alignment.TopCenter) {
             Column(
-                Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 22.dp),
+                Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 22.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 // mode switch, only while nothing is running
@@ -268,7 +275,7 @@ fun FocusScreen(
                                 Text(
                                     if (state.active) clock(if (state.running || state.elapsedBefore > 0L) state.remaining(now) else state.plannedMs)
                                     else clock(idleMinutes * 60_000L),
-                                    color = Color.White,
+                                    color = ink,
                                     style = MaterialTheme.typography.displayLarge.copy(fontSize = 58.sp, fontFeatureSettings = "tnum"),
                                 )
                                 Text(
@@ -278,7 +285,7 @@ fun FocusScreen(
                                         state.phase == 1 -> "SHORT BREAK"
                                         else -> "LONG BREAK"
                                     } + if (state.active && !state.running && !state.waiting) " · PAUSED" else "",
-                                    color = Color.White.copy(alpha = 0.85f), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold,
+                                    color = ink.copy(alpha = 0.85f), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold,
                                     modifier = Modifier.padding(top = 4.dp),
                                 )
                                 val dots = settings.cyclesUntilLong.coerceIn(1, 8)
@@ -288,15 +295,15 @@ fun FocusScreen(
                                         val current = state.active && state.phase == 0 && i == state.cycle
                                         Box(
                                             Modifier.size(9.dp).clip(CircleShape)
-                                                .background(if (filled) Color.White else Color.Transparent)
-                                                .border(1.5.dp, if (filled || current) Color.White else Color.White.copy(alpha = 0.4f), CircleShape),
+                                                .background(if (filled) ink else Color.Transparent)
+                                                .border(1.5.dp, if (filled || current) ink else ink.copy(alpha = 0.4f), CircleShape),
                                         )
                                     }
                                 }
                             }
                         }
                         val big = Modifier.widthIn(max = if (state.active) 360.dp else 300.dp).fillMaxWidth(if (state.active) 0.9f else 0.82f)
-                        if (settings.focusLook == 1) ClockDial(progress, phaseColor, big) { pomoCenter() }
+                        if (settings.focusLook == 1) ClockDial(progress, phaseColor, big, ink) { pomoCenter() }
                         else GlassSphere(progress, phaseColor, big) { pomoCenter() }
                     } else {
                         val goal = if (state.active) state.goalMin else settings.freestyleGoalMin
@@ -307,11 +314,12 @@ fun FocusScreen(
                             else -> (elapsed % 60_000L) / 60_000f
                         }
                         val animP by animateFloatAsState(p, tween(260, easing = LinearEasing), label = "freeRing")
-                        FocusRing(animP, C.Accent, Modifier.widthIn(max = 320.dp).fillMaxWidth(0.9f)) {
+                        val ringMod = Modifier.widthIn(max = 320.dp).fillMaxWidth(0.9f)
+                        val openCenter: @Composable () -> Unit = {
                             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                 Text(
                                     clock(elapsed),
-                                    color = if (state.active) Color.White else C.Text,
+                                    color = ink,
                                     style = MaterialTheme.typography.displayLarge.copy(fontSize = 58.sp, fontFeatureSettings = "tnum"),
                                 )
                                 Text(
@@ -321,11 +329,13 @@ fun FocusScreen(
                                         !state.running -> "PAUSED"
                                         else -> "FOCUSING" + if (goal > 0) " \u00B7 GOAL ${durText(goal * 60)}" else ""
                                     },
-                                    color = C.Accent, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold,
+                                    color = if (calm) ink.copy(alpha = 0.85f) else C.Accent, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold,
                                     modifier = Modifier.padding(top = 4.dp),
                                 )
                             }
                         }
+                        if (settings.focusLook == 1) ClockDial(animP, if (calm) phaseColor else C.Accent, ringMod, ink) { openCenter() }
+                        else FocusRing(animP, C.Accent, ringMod, if (calm) Color.White else null) { openCenter() }
                     }
                 }
 
@@ -334,29 +344,29 @@ fun FocusScreen(
                 // ---- tag + task ----
                 val tagShown = if (state.active) state.tag else tag
                 if (state.active) {
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        if (tagShown.isNotBlank()) Pill(tagShown, selected = true)
-                        if (state.taskTitle.isNotBlank()) Pill(state.taskTitle, color = C.Dim)
+                    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        if (tagShown.isNotBlank()) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Box(Modifier.size(10.dp).clip(CircleShape).background(Color(TagColors.argb(settings.tagColor(tagShown)))))
+                            Text(tagShown, color = Color.White.copy(alpha = 0.94f), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                        }
+                        if (state.taskTitle.isNotBlank()) Text(
+                            state.taskTitle, color = Color.White.copy(alpha = 0.75f), style = MaterialTheme.typography.bodyMedium,
+                            maxLines = 1, overflow = TextOverflow.Ellipsis,
+                        )
                     }
                 } else {
-                    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Text("TAG", color = C.Faint, style = MaterialTheme.typography.labelSmall)
-                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            settings.focusTags.forEach { t -> Pill(t, selected = tag == t) { tag = if (tag == t) "" else t } }
-                            Pill("+ New", color = C.Dim) { newTag = true }
-                        }
-                        Text("TASK", color = C.Faint, style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(top = 4.dp))
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            val l = linked
-                            if (l == null) Pill("Link a task", color = C.Dim) { showPicker = true }
-                            else {
-                                Pill(l.title + (l.durationMin?.let { " · ${durText(it * 60)}" } ?: ""), selected = true) { showPicker = true }
-                                Box(
-                                    Modifier.size(32.dp).clip(CircleShape).background(C.SurfaceHi).tap { linked = null },
-                                    contentAlignment = Alignment.Center,
-                                ) { Icon(Icons.Default.Close, "Unlink task", tint = C.Dim, modifier = Modifier.size(16.dp)) }
-                            }
-                        }
+                    val newKey = "\u0000new"
+                    val tagOptions = listOf("" to "No tag") + settings.focusTags.map { it to it } + (newKey to "+ New tag")
+                    Card0 {
+                        ChoiceRow("Tag", null, tagOptions, tag) { v -> if (v == newKey) newTag = true else tag = v }
+                        Div()
+                        NavRow("Task", value = linked?.let { it.title + (it.durationMin?.let { m -> " \u00B7 ${durText(m * 60)}" } ?: "") } ?: "None") { showPicker = true }
+                        if (linked != null) { Div(); ActionRow("Unlink task", color = C.Dim) { linked = null } }
+                        Div()
+                        NavRow(
+                            "Timer",
+                            value = if (mode == 0) "${settings.focusMinFor(tag)} \u00B7 ${settings.shortBreakMin} \u00B7 ${settings.longBreakMin} min" else "Open",
+                        ) { showTune = true }
                     }
                 }
 
@@ -391,21 +401,8 @@ fun FocusScreen(
                     }
                 }
 
-                if (!state.active) {
-                    Row(
-                        Modifier.padding(top = 18.dp).clip(RoundedCornerShape(50)).border(1.dp, C.Stroke, RoundedCornerShape(50))
-                            .tap { showTune = true }.padding(horizontal = 14.dp, vertical = 9.dp),
-                        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        GlyphIcon(Glyph.TUNE, C.Dim, size = 16.dp)
-                        Text(
-                            if (mode == 0) "${settings.focusMinFor(tag)} · ${settings.shortBreakMin} · ${settings.longBreakMin} min   ×${settings.cyclesUntilLong}"
-                            else "Customize",
-                            color = C.Dim, style = MaterialTheme.typography.labelLarge,
-                        )
-                    }
-                }
                 Spacer(Modifier.height(24.dp))
+            }
             }
 
             // ---- controls ----
@@ -530,6 +527,28 @@ private fun NewTagDialog(onDismiss: () -> Unit, onAdd: (String) -> Unit) {
 private fun FocusSettingsSheet(settings: AppSettings, onChange: ((AppSettings) -> AppSettings) -> Unit, onDismiss: () -> Unit) {
     val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var editTag by remember { mutableStateOf<String?>(null) }
+    var colorTag by remember { mutableStateOf<String?>(null) }
+    colorTag?.let { t ->
+        AlertDialog(
+            onDismissRequest = { colorTag = null },
+            containerColor = C.SurfaceHi,
+            title = { Text("Colour for $t", color = C.Text) },
+            text = {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                    for (i in 0 until AppSettings.TAG_PALETTE_SIZE) {
+                        val sel = settings.tagColor(t) == i
+                        Box(
+                            Modifier.size(40.dp).clip(CircleShape).background(Color(TagColors.argb(i)))
+                                .let { if (sel) it.border(3.dp, C.Text, CircleShape) else it }
+                                .tap { onChange { st -> st.withTagColor(t, i) }; colorTag = null },
+                        )
+                    }
+                }
+            },
+            confirmButton = {},
+            dismissButton = { TextButton(onClick = { colorTag = null }) { Text("Close", color = C.Dim) } },
+        )
+    }
     editTag?.let { t ->
         NumberDialog("Focus length for $t", settings.tagMin(t) ?: 0, 0, 240, "min", onDismiss = { editTag = null }) { v ->
             onChange { it.withTagMin(t, v) }
@@ -557,48 +576,29 @@ private fun FocusSettingsSheet(settings: AppSettings, onChange: ((AppSettings) -
                     if (ok) onChange { it.copy(focusWallpaper = true, focusWallVer = it.focusWallVer + 1) }
                 }
             }
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("TIMER LOOK", color = C.Faint, style = MaterialTheme.typography.labelSmall)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Pill("Glass sphere", selected = settings.focusLook == 0) { onChange { it.copy(focusLook = 0) } }
-                    Pill("Clock face", selected = settings.focusLook == 1) { onChange { it.copy(focusLook = 1) } }
-                }
-                Text("The Open timer always uses the ring.", color = C.Faint, style = MaterialTheme.typography.bodySmall)
-            }
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("WALLPAPER", color = C.Faint, style = MaterialTheme.typography.labelSmall)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Pill(if (settings.focusWallpaper) "Change picture" else "Choose picture", selected = settings.focusWallpaper) { wallPicker.launch(arrayOf("image/*")) }
-                    if (settings.focusWallpaper) Pill("Remove", color = C.Dim) {
+            Card0 {
+                SegRow("Timer look", "For the Pomodoro and the open timer", listOf(0 to "Glass sphere", 1 to "Clock face"), settings.focusLook) { v -> onChange { it.copy(focusLook = v) } }
+                Div()
+                Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Wallpaper", color = C.Text, style = MaterialTheme.typography.bodyLarge)
+                        Text(if (settings.focusWallpaper) "Your picture" else "None", color = C.Dim, style = MaterialTheme.typography.bodyMedium)
+                    }
+                    TextButton(onClick = { wallPicker.launch(arrayOf("image/*")) }) { Text(if (settings.focusWallpaper) "Change" else "Choose", color = C.Accent) }
+                    if (settings.focusWallpaper) TextButton(onClick = {
                         FocusWall.remove(ctx)
                         onChange { it.copy(focusWallpaper = false, focusWallVer = it.focusWallVer + 1) }
-                    }
+                    }) { Text("Remove", color = C.Dim) }
                 }
-                Text("Shown behind the full-screen timer while a round runs. A copy is kept inside Cadence, so it still works if you delete the original.", color = C.Faint, style = MaterialTheme.typography.bodySmall)
-            }
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("SOUND WHEN A ROUND OR BREAK ENDS", color = C.Faint, style = MaterialTheme.typography.labelSmall)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    NotifSounds.options(ctx).forEach { (k, label) ->
-                        Pill(label, selected = settings.chime == k) {
-                            onChange { it.copy(chime = k) }
-                            NotifSounds.preview(ctx, k)
-                        }
-                    }
+                Div()
+                ChoiceRow("Sound when a round ends", null, NotifSounds.options(ctx), settings.chime) { v ->
+                    onChange { it.copy(chime = v) }
+                    NotifSounds.preview(ctx, v)
                 }
             }
+            Text("The wallpaper shows behind the full-screen timer while a round runs. A copy is kept inside Cadence, so it still works if you delete the original.", color = C.Faint, style = MaterialTheme.typography.bodySmall)
 
             if (open) {
-                // the open timer counts up with no fixed rounds, so its options are about a target and a daily goal
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("SESSION TARGET", color = C.Faint, style = MaterialTheme.typography.labelSmall)
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        listOf(0 to "None", 30 to "30 min", 60 to "1 h", 120 to "2 h").forEach { (m, label) ->
-                            Pill(label, selected = settings.freestyleGoalMin == m) { onChange { it.copy(freestyleGoalMin = m) } }
-                        }
-                    }
-                    Text("The ring fills toward the target. With none, it sweeps once a minute and the timer keeps counting.", color = C.Faint, style = MaterialTheme.typography.bodySmall)
-                }
                 Card2 {
                     StepRow(
                         "Session target", if (settings.freestyleGoalMin == 0) "None" else durText(settings.freestyleGoalMin * 60),
@@ -613,20 +613,18 @@ private fun FocusSettingsSheet(settings: AppSettings, onChange: ((AppSettings) -
                         edit = { v -> onChange { it.copy(dailyGoalMin = v) } }, editValue = settings.dailyGoalMin, min = 0, max = 720,
                     )
                 }
+                Text("The ring fills toward the session target. With none, it sweeps once a minute and the timer keeps counting.", color = C.Faint, style = MaterialTheme.typography.bodySmall)
                 Card2 {
                     SwitchRow("Keep screen on while running", settings.keepScreenOn) { v -> onChange { it.copy(keepScreenOn = v) } }
                     SwitchRow("Full screen while running", settings.focusFullscreen) { v -> onChange { it.copy(focusFullscreen = v) } }
                 }
             } else {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("PRESETS", color = C.Faint, style = MaterialTheme.typography.labelSmall)
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        listOf(Triple(25, 5, 15), Triple(50, 10, 30), Triple(90, 20, 30), Triple(15, 3, 10)).forEach { (f, s, l) ->
-                            Pill(
-                                "$f / $s", selected = settings.focusMin == f && settings.shortBreakMin == s,
-                            ) { onChange { it.copy(focusMin = f, shortBreakMin = s, longBreakMin = l) } }
-                        }
-                    }
+                val presets = listOf(Triple(25, 5, 15), Triple(50, 10, 30), Triple(90, 20, 30), Triple(15, 3, 10))
+                val cur = presets.indexOfFirst { it.first == settings.focusMin && it.second == settings.shortBreakMin }
+                Card0 {
+                    ChoiceRow(
+                        "Quick preset", "Focus / short break / long break", presets.mapIndexed { i, t -> i to "${t.first} / ${t.second} / ${t.third} min" } + (-1 to "Custom"), cur,
+                    ) { i -> if (i >= 0) { val t = presets[i]; onChange { it.copy(focusMin = t.first, shortBreakMin = t.second, longBreakMin = t.third) } } }
                 }
 
                 Card2 {
@@ -653,44 +651,52 @@ private fun FocusSettingsSheet(settings: AppSettings, onChange: ((AppSettings) -
                 }
             }
 
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("YOUR TAGS", color = C.Faint, style = MaterialTheme.typography.labelSmall)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    settings.focusTags.forEach { t ->
-                        Row(
-                            Modifier.clip(RoundedCornerShape(50)).background(C.SurfaceHi).border(1.dp, C.Stroke, RoundedCornerShape(50))
-                                .padding(start = 14.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
-                            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        ) {
-                            Box(
-                                Modifier.size(16.dp).clip(CircleShape).background(Color(TagColors.argb(settings.tagColor(t))))
-                                    .tap { onChange { it.withTagColor(t, (it.tagColor(t) + 1) % AppSettings.TAG_PALETTE_SIZE) } },
-                            )
-                            Text(t, color = C.Text, style = MaterialTheme.typography.labelLarge)
-                            if (!open) {
-                                val own = settings.tagMin(t)
-                                Text(
-                                    if (own != null) durText(own * 60) else "default",
-                                    color = if (own != null) C.Accent else C.Faint, style = MaterialTheme.typography.labelMedium,
-                                    fontWeight = FontWeight.Bold,
-                                    modifier = Modifier.clip(RoundedCornerShape(50)).tap { editTag = t }.padding(horizontal = 8.dp, vertical = 4.dp),
-                                )
-                            }
-                            Box(
-                                Modifier.size(24.dp).clip(CircleShape).tap { onChange { it.copy(focusTags = it.focusTags - t, lastTag = if (it.lastTag == t) "" else it.lastTag) } },
-                                contentAlignment = Alignment.Center,
-                            ) { Icon(Icons.Default.Close, "Remove $t", tint = C.Dim, modifier = Modifier.size(14.dp)) }
+            Text("YOUR TAGS", color = C.Faint, style = MaterialTheme.typography.labelSmall)
+            if (settings.focusTags.isNotEmpty()) Card0 {
+                settings.focusTags.forEachIndexed { i, t ->
+                    if (i > 0) Div()
+                    Row(
+                        Modifier.fillMaxWidth().heightIn(min = 54.dp).padding(start = 16.dp, end = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        Row(Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).tap { colorTag = t }.padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Box(Modifier.size(22.dp).clip(CircleShape).background(Color(TagColors.argb(settings.tagColor(t)))))
+                            Text(t, color = C.Text, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
+                        if (!open) {
+                            val own = settings.tagMin(t)
+                            Text(
+                                if (own != null) durText(own * 60) else "default",
+                                color = if (own != null) C.Accent else C.Faint, style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier.clip(RoundedCornerShape(50)).tap { editTag = t }.padding(horizontal = 8.dp, vertical = 8.dp),
+                            )
+                        }
+                        Box(
+                            Modifier.size(36.dp).clip(CircleShape).tap { onChange { it.copy(focusTags = it.focusTags - t, lastTag = if (it.lastTag == t) "" else it.lastTag) } },
+                            contentAlignment = Alignment.Center,
+                        ) { Icon(Icons.Default.Close, "Remove $t", tint = C.Dim, modifier = Modifier.size(16.dp)) }
                     }
                 }
-                Text(
-                    (if (!open) "Tap a tag's time to give it its own focus length, like Work 2h or Reading 45m. 0 goes back to the default. " else "") +
-                        "Sessions already logged keep their tag.",
-                    color = C.Faint, style = MaterialTheme.typography.bodySmall,
-                )
             }
+            Text(
+                "Tap a tag to change its colour. The colour shows in the Focus widget's chart. " +
+                    (if (!open) "Tap a tag's time to give it its own focus length, like Work 2h or Reading 45m; 0 goes back to the default. " else "") +
+                    "Sessions already logged keep their tag.",
+                color = C.Faint, style = MaterialTheme.typography.bodySmall,
+            )
         }
     }
+}
+
+@Composable
+private fun Card0(content: @Composable () -> Unit) {
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(C.SurfaceHi).border(1.dp, C.Stroke, RoundedCornerShape(20.dp))) { content() }
+}
+
+@Composable
+private fun Div() {
+    Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp).height(0.5.dp).background(C.Stroke))
 }
 
 @Composable
@@ -791,7 +797,7 @@ private fun SwitchRow(title: String, checked: Boolean, onChange: (Boolean) -> Un
 
 /** The timer ring: a ring of ticks, a track, and a progress arc that fades a little lighter where it starts. */
 @Composable
-private fun FocusRing(progress: Float, color: Color, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+private fun FocusRing(progress: Float, color: Color, modifier: Modifier = Modifier, ink: Color? = null, content: @Composable () -> Unit) {
     Box(modifier.aspectRatio(1f), contentAlignment = Alignment.Center) {
         Canvas(Modifier.fillMaxSize()) {
             val tick = 6.dp.toPx()
@@ -807,7 +813,7 @@ private fun FocusRing(progress: Float, color: Color, modifier: Modifier = Modifi
                 // a tick turns to the ring colour once the arc has passed it
                 val passed = progress > 0f && i / 60f <= progress
                 drawLine(
-                    if (passed) color else C.Faint.copy(alpha = 0.55f),
+                    if (passed) color else (ink?.copy(alpha = 0.45f) ?: C.Faint.copy(alpha = 0.55f)),
                     Offset(c.x + cs * (outer - len), c.y + sn * (outer - len)),
                     Offset(c.x + cs * outer, c.y + sn * outer),
                     1.5.dp.toPx(), StrokeCap.Round,
@@ -816,7 +822,7 @@ private fun FocusRing(progress: Float, color: Color, modifier: Modifier = Modifi
             val r = outer - tick * 1.6f - gap - sw / 2
             val tl = Offset(c.x - r, c.y - r)
             val sz = Size(r * 2, r * 2)
-            drawArc(C.SurfaceHi, 0f, 360f, false, tl, sz, style = Stroke(sw))
+            drawArc(ink?.copy(alpha = 0.18f) ?: C.SurfaceHi, 0f, 360f, false, tl, sz, style = Stroke(sw))
             if (progress > 0f) {
                 val light = androidx.compose.ui.graphics.lerp(color, Color.White, 0.35f)
                 rotate(-90f, c) {

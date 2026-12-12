@@ -42,13 +42,13 @@ import kotlin.math.sin
 
 /** A calm countdown: a thin ring with a moving dot, and sixty tick marks around it that dim as time passes. */
 @Composable
-fun ClockDial(progress: Float, accent: Color, modifier: Modifier = Modifier, content: @Composable BoxScope.() -> Unit) {
+fun ClockDial(progress: Float, accent: Color, modifier: Modifier = Modifier, ink: Color = Color.White, content: @Composable BoxScope.() -> Unit) {
     Box(modifier.aspectRatio(1f), contentAlignment = Alignment.Center) {
         Canvas(Modifier.fillMaxSize()) {
             val c = center
             val stroke = 3.dp.toPx()
             val r = size.minDimension / 2f - 26.dp.toPx()
-            drawCircle(Color.White.copy(alpha = 0.16f), radius = r, style = Stroke(stroke))
+            drawCircle(ink.copy(alpha = 0.2f), radius = r, style = Stroke(stroke))
             if (progress > 0f) {
                 drawArc(
                     accent, -90f, 360f * progress.coerceIn(0f, 1f), false,
@@ -64,7 +64,7 @@ fun ClockDial(progress: Float, accent: Color, modifier: Modifier = Modifier, con
                 val dx = cos(a).toFloat()
                 val dy = sin(a).toFloat()
                 drawLine(
-                    Color.White.copy(alpha = if (passed) 0.22f else if (major) 0.9f else 0.6f),
+                    ink.copy(alpha = if (passed) 0.22f else if (major) 0.9f else 0.6f),
                     Offset(c.x + dx * (outer - len), c.y + dy * (outer - len)), Offset(c.x + dx * outer, c.y + dy * outer),
                     strokeWidth = if (major) 2.dp.toPx() else 1.2.dp.toPx(), cap = StrokeCap.Round,
                 )
@@ -72,7 +72,7 @@ fun ClockDial(progress: Float, accent: Color, modifier: Modifier = Modifier, con
             val ang = Math.toRadians(360.0 * progress.coerceIn(0f, 1f) - 90.0)
             val k = Offset(c.x + cos(ang).toFloat() * r, c.y + sin(ang).toFloat() * r)
             drawCircle(accent.copy(alpha = 0.3f), 13.dp.toPx(), k)
-            drawCircle(Color.White, 7.dp.toPx(), k)
+            drawCircle(ink, 7.dp.toPx(), k)
         }
         content()
     }
