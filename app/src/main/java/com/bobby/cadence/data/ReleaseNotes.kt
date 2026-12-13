@@ -7,7 +7,7 @@ package com.bobby.cadence.data
  * Write for people, not for developers: what they can do now, in a sentence each.
  */
 object ReleaseNotes {
-    class Entry(val version: String, val title: String, val new: List<String>, val fixes: List<String> = emptyList())
+    class Entry(val version: String, val title: String, val new: List<String>, val fixes: List<String> = emptyList(), val sizeNote: String = "")
 
     val all: List<Entry> = listOf(
         Entry(
@@ -21,7 +21,7 @@ object ReleaseNotes {
                 "Habits: swipe right to mark done, left to edit. Pick an icon for each one. Reminders can repeat through the day.",
                 "Habits can show on the Today widget.",
                 "Steps are listed under their task. Switch it off in Settings.",
-                "Skip date and time reading for one task with a switch, or start with a backslash.",
+                "Type a / when adding a task to keep what follows exactly as typed: \"buy groceries /9:30 pm\" stays as written.",
                 "Widgets update faster.",
             ),
             fixes = listOf(
@@ -30,6 +30,7 @@ object ReleaseNotes {
                 "Habits no longer show a tick before they are done.",
                 "The running Focus screen keeps clear of the camera, and the light theme is readable.",
             ),
+            sizeNote = "The app is about 8.5 MB bigger than before because the sounds are real recordings, mostly the fireplace. Everything stays on your phone and nothing is downloaded.",
         ),
         Entry(
             "4.5.0", "Habits, themes, a new Focus timer and more",

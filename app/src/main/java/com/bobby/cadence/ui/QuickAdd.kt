@@ -59,6 +59,7 @@ import androidx.compose.ui.unit.dp
 import com.bobby.cadence.data.AppSettings
 import com.bobby.cadence.data.Fmt
 import com.bobby.cadence.data.describe
+import com.bobby.cadence.nlp.LiteralText
 import com.bobby.cadence.nlp.ParsedTask
 import com.bobby.cadence.nlp.TaskParser
 import com.bobby.cadence.nlp.Token
@@ -168,22 +169,22 @@ fun QuickAddSheet(
     val focus = remember { FocusRequester() }
 
     // "#name" picks a project. The tag is blanked out (same length) so the parser's positions still line up.
-    // adding exactly what was typed: switched off for this task, or the text starts with a backslash
-    var plain by remember { mutableStateOf(false) }
-    val escaped = value.text.trimStart().startsWith("\\")
-    val noParse = plain || escaped || !settings.smartParsing
-    val srcText = if (escaped) value.text.trimStart().removePrefix("\\") else value.text
-    val tagged: Pair<String, com.bobby.cadence.data.Project?> = remember(srcText, projects) { extractProject(srcText, projects) }
+    val tagged: Pair<String, com.bobby.cadence.data.Project?> = remember(value.text, projects) { extractProject(value.text, projects) }
+    // a "/" keeps everything after it exactly as typed (no date, time, priority or repeat is read from it)
+    val noParse = !settings.smartParsing
+    val slashAt = if (noParse) -1 else LiteralText.marker(tagged.first)
+    val parseText = if (slashAt >= 0) tagged.first.substring(0, slashAt) else tagged.first
+    val literal = if (slashAt >= 0) tagged.first.substring(slashAt + 1) else ""
     val project = tagged.second ?: projects.firstOrNull { it.uuid == defaultProject && !it.archived }
-    val parsed: ParsedTask? = remember(tagged, defaultDate, noParse) {
-        if (noParse) null else parser.parse(tagged.first, defaultDate)
+    val parsed: ParsedTask? = remember(parseText, defaultDate, noParse) {
+        if (noParse) null else parser.parse(parseText, defaultDate)
     }
-    val draft: Draft = remember(parsed, tagged, project, defaultDate, settings) {
+    val draft: Draft = remember(parsed, tagged, literal, project, defaultDate, settings) {
         val base = if (parsed != null) draftFromParsed(parsed, settings)
         else draftFromParsed(
             ParsedTask(tagged.first.trim(), null, defaultDate, null, null, null, null, emptyList()), settings,
         )
-        base.copy(title = base.title.replace(Regex("\\s{2,}"), " ").trim(), projectUuid = project?.uuid)
+        base.copy(title = LiteralText.join(base.title.replace(Regex("\\s{2,}"), " "), literal.replace(Regex("\\s{2,}"), " ")), projectUuid = project?.uuid)
     }
     var toPhone by remember { mutableStateOf(phoneCalendarAvailable) }
     // more than one task in the text: show them as a list to confirm
@@ -192,8 +193,8 @@ fun QuickAddSheet(
     // the list waits for a short pause in typing, so half-written sentences do not flicker in and out
     var settled by remember { mutableStateOf(value.text) }
     LaunchedEffect(value.text) { delay(350); settled = value.text }
-    val multiAll: List<Draft>? = remember(settled, projects, settings, defaultDate, defaultProject, asEvent, noParse) {
-        if (asEvent || noParse) null else multiDrafts(settled, parser, settings, projects, defaultDate, defaultProject)
+    val multiAll: List<Draft>? = remember(settled, projects, settings, defaultDate, defaultProject, asEvent, noParse, slashAt) {
+        if (asEvent || noParse || slashAt >= 0) null else multiDrafts(settled, parser, settings, projects, defaultDate, defaultProject)
     }
     val multi: List<Draft>? = if (keepOne) null else multiAll?.filterIndexed { i, _ -> i !in dropped }?.takeIf { it.isNotEmpty() }
     LaunchedEffect(multiAll?.size) { dropped = emptySet(); if (multiAll == null) keepOne = false }
@@ -319,7 +320,7 @@ fun QuickAddSheet(
 
     fun submit() {
         // typed a moment ago and not settled yet: work it out again from the exact text
-        val m = if (noParse) null else if (settled == value.text || keepOne || asEvent) multi
+        val m = if (noParse || slashAt >= 0) null else if (settled == value.text || keepOne || asEvent) multi
         else multiDrafts(value.text, parser, settings, projects, defaultDate, defaultProject)
         if (m != null) {
             if (onAddMany != null) onAddMany(m) else m.forEach { onAdd(it) }
@@ -403,17 +404,8 @@ fun QuickAddSheet(
                 }
             }
 
-            if (settings.smartParsing && !asEvent) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Column(Modifier.weight(1f)) {
-                        Text("Read dates and times", color = if (noParse) C.Dim else C.Text, style = MaterialTheme.typography.bodyLarge)
-                        Text(
-                            if (escaped) "Off: the text starts with a backslash" else if (plain) "Off for this task: added exactly as typed" else "Off for one task: switch here, or start with a backslash",
-                            color = C.Faint, style = MaterialTheme.typography.bodySmall,
-                        )
-                    }
-                    CadenceSwitch(!noParse, onChange = { plain = !it })
-                }
+            if (slashAt >= 0) {
+                Text("Kept as typed after the /", color = C.Faint, style = MaterialTheme.typography.bodySmall)
             }
 
             if (asEvent) {

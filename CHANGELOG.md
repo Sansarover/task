@@ -6,10 +6,10 @@ Notable changes. Newest first. Versions follow [semantic versioning](https://sem
 - Focus: the running screen fades in instead of switching; a button on it leaves or re-enters full screen. The glass sphere is see-through (blurred wallpaper behind it on Android 12+), and the sphere, clock face and open timer share one size. Ambient sound fades in over a few seconds and out when paused.
 - Habits: swipe a row right for done today (a counting habit jumps to its goal; a finished one is cleared, shown as Undo) and left to edit. Each habit has an emoji icon on the left; the round button on the right is an empty ring until done (database version 9, `icon`).
 - Tasks: steps of a project task are listed under it (Settings, "Show steps under tasks") and can be ticked there.
-- Quick add: "Read dates and times" switch for one task, or start the text with a backslash, to add exactly what was typed.
+- Quick add: a "/" keeps what follows exactly as typed ("/today call mom", "buy groceries /9:30 pm"); the part before it is read as usual. It counts only at the start or after a space, with text right behind it, so 1/2, and/or and links are unaffected.
 - Insights: bars are stacked by tag colour, the tag list uses the same colours, and the tag filter is a list.
 - What's new now has two groups per release, New and Bug fixes.
-- Audio: `tools/convert-audio.sh` turns your files into the `res/raw` mp3s with the right names.
+- Audio: the sounds are mp3 files in `res/raw` (`amb_*`, `chime_*`), about 8.5 MB in all, so the APK is that much bigger. `tools/convert-audio.sh` rebuilds them from original files. What's new has a short "App size" note.
 - Focus: true full screen while a round runs. The system status and navigation bars hide too (swipe from the edge to show them briefly); pausing brings everything back.
 - Focus: the running page is now a calm centred timer: "Focus" label, the timer, and glass stop / pause / skip buttons. Optional own wallpaper (Focus settings, Wallpaper; a copy is kept in the app, not part of backups). Timer look: glass sphere or clock face with tick marks.
 - Sounds: the synthesised sounds are gone. Ambient sounds (rain, waves, fire, brown noise, ticking clock) are audio files in `res/raw` (`amb_*`), looped without a gap using chained players; own tracks still work. The sound icon is now music notes, and the Sound and Insights buttons are spaced apart.

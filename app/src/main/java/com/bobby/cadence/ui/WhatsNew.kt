@@ -54,6 +54,10 @@ fun WhatsNewDialog(entries: List<ReleaseNotes.Entry>, onDone: () -> Unit) {
                         Text("Version ${e.version}", color = C.Dim, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 2.dp))
                         NewsGroup("New", e.new)
                         NewsGroup("Bug fixes", e.fixes)
+                        if (e.sizeNote.isNotBlank()) Column(Modifier.padding(top = 14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Text("APP SIZE", color = C.Accent, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.SemiBold)
+                            Text(e.sizeNote, color = C.Dim, style = MaterialTheme.typography.bodySmall)
+                        }
                     }
                 }
             }
