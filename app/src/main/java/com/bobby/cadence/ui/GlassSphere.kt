@@ -58,11 +58,13 @@ fun GlassSphere(
         0f, 1f, infiniteRepeatable(tween(3600, easing = LinearEasing)), label = "phase",
     )
     var pos by remember { mutableStateOf(Offset.Zero) }
-    val win = androidx.compose.ui.platform.LocalWindowInfo.current.containerSize
+    // the size of the window, read when drawing (WindowInfo.containerSize needs a newer Compose than this project uses)
+    val host = androidx.compose.ui.platform.LocalView.current
     Box(modifier.aspectRatio(1f).onGloballyPositioned { pos = it.positionInRoot() }, contentAlignment = Alignment.Center) {
         // frosted glass: the picture behind the sphere, blurred, so it is see-through instead of black
         if (backdrop != null && android.os.Build.VERSION.SDK_INT >= 31) {
             Canvas(Modifier.fillMaxSize().clip(CircleShape).blur(26.dp, BlurredEdgeTreatment.Rectangle)) {
+                val win = androidx.compose.ui.unit.IntSize(host.width.coerceAtLeast(1), host.height.coerceAtLeast(1))
                 val iw = backdrop.width.toFloat(); val ih = backdrop.height.toFloat()
                 val k = maxOf(win.width / iw, win.height / ih)
                 val sw = (win.width / k).toInt().coerceAtLeast(1); val sh = (win.height / k).toInt().coerceAtLeast(1)
