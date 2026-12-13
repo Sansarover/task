@@ -153,6 +153,7 @@ fun HomeScreen(vm: MainViewModel, command: LaunchCommand?) {
     var projectSheet by remember { mutableStateOf<ProjectSheetState?>(null) }
     val projectOpen = remember(tasks) { tasks.filter { !it.completed && it.projectUuid != null }.groupingBy { it.projectUuid!! }.eachCount() }
     val stepsByTask = remember(allSubtasks) { allSubtasks.groupBy { it.parentUuid }.mapValues { e -> e.value.count { it.done } to e.value.size } }
+    val stepListByTask = remember(allSubtasks) { allSubtasks.groupBy { it.parentUuid }.mapValues { e -> e.value.sortedBy { it.position } } }
     val projectByUuid = remember(projects) { projects.associateBy { it.uuid } }
     var focusTask by remember { mutableStateOf<Task?>(null) }
     val focusState by vm.focusState.collectAsStateWithLifecycle()
@@ -434,6 +435,8 @@ fun HomeScreen(vm: MainViewModel, command: LaunchCommand?) {
                                     streak = streaks[t.seriesId] ?: 0,
                                     project = if (filter.project == null) projectByUuid[t.projectUuid]?.let { it.name to androidx.compose.ui.graphics.Color(it.color) } else null,
                                     steps = stepsByTask[t.uuid],
+                                    stepList = if (settings.showSteps) stepListByTask[t.uuid].orEmpty() else emptyList(),
+                                    onStep = { vm.toggleSubtask(it) },
                                     highlight = t.id == nextUp?.id,
                                     onSwipeComplete = { toggle(t) },
                                     onSwipeDelete = { remove(t) },
@@ -494,7 +497,7 @@ fun HomeScreen(vm: MainViewModel, command: LaunchCommand?) {
 
             // ---- focus overlay ----
             // while a round runs the bar slides away and the page takes the whole screen; pausing brings the bar back
-            val immersive = overlay == Overlay.FOCUS && settings.focusFullscreen && focusState.active && focusState.running
+            val immersive = overlay == Overlay.FOCUS && settings.focusFullscreen && FocusUi.expanded && focusState.active && focusState.running
             // truly full screen: the system status and navigation bars hide too (a swipe from the edge shows them briefly)
             val hostView = androidx.compose.ui.platform.LocalView.current
             androidx.compose.runtime.DisposableEffect(immersive) {

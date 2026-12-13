@@ -10,6 +10,12 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.gestures.draggable
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.layout.onSizeChanged
+import kotlinx.coroutines.launch
+import kotlin.math.roundToInt
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
@@ -97,7 +103,7 @@ fun HabitsScreen(
             if (habits.isEmpty()) {
                 HabitsEmpty { editing = Habit(name = "", position = 0) }
             } else {
-                HabitList(habits, byHabit, today, mondayFirst, onSetCount, onBump) { detailId = it.id }
+                HabitList(habits, byHabit, today, mondayFirst, onSetCount, onBump, onEdit = { editing = it }) { detailId = it.id }
             }
         } else {
             HabitDetail(
@@ -148,6 +154,7 @@ private fun HabitList(
     mondayFirst: Boolean,
     onSetCount: (Habit, LocalDate, Int) -> Unit,
     onBump: (Habit, LocalDate, Int) -> Unit,
+    onEdit: (Habit) -> Unit,
     onOpen: (Habit) -> Unit,
 ) {
     val due = habits.filter { HabitLogic.dueToday(it, byHabit[it.id] ?: emptyMap(), today, mondayFirst) }
@@ -217,7 +224,7 @@ private fun HabitList(
         Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(C.Group)) {
             habits.forEachIndexed { i, h ->
                 if (i > 0) Box(Modifier.fillMaxWidth().padding(start = 66.dp).height(1.dp).background(C.Divider))
-                HabitRow(h, byHabit[h.id] ?: emptyMap(), today, mondayFirst, onSetCount, onOpen)
+                HabitRow(h, byHabit[h.id] ?: emptyMap(), today, mondayFirst, onSetCount, onEdit, onOpen)
             }
         }
         Spacer(Modifier.height(24.dp))
@@ -231,20 +238,24 @@ private fun HabitRow(
     today: LocalDate,
     mondayFirst: Boolean,
     onSetCount: (Habit, LocalDate, Int) -> Unit,
+    onEdit: (Habit) -> Unit,
     onOpen: (Habit) -> Unit,
 ) {
     val count = logs[today.toEpochDay()] ?: 0
     val done = HabitLogic.isDone(h, count)
     val streak = HabitLogic.streak(h, logs, today, mondayFirst)
     val offToday = !HabitLogic.dueToday(h, logs, today, mondayFirst) && !done
+    // swipe right: done for today (a counting habit jumps to its goal; swiping a finished one clears the day). Swipe left: edit.
+    HabitSwipe(
+        startLabel = if (done) "Undo" else if (h.kind == Habit.COUNT) "Complete" else "Done",
+        onStart = { if (done) onSetCount(h, today, 0) else onSetCount(h, today, HabitLogic.goalOf(h)) },
+        endLabel = "Edit", onEnd = { onEdit(h) },
+    ) {
     Row(
-        Modifier.fillMaxWidth().tap { onOpen(h) }.padding(horizontal = 14.dp, vertical = 12.dp),
+        Modifier.fillMaxWidth().background(C.Group).tap { onOpen(h) }.padding(horizontal = 14.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        DoneButton(h, count, done, 38.dp) {
-            // tap adds one; tapping a finished habit clears the day again
-            if (done) onSetCount(h, today, 0) else onSetCount(h, today, if (h.kind == Habit.COUNT) count + 1 else 1)
-        }
+        HabitIcon(h, done, 40.dp)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
             Text(
                 h.name, color = if (offToday) C.Dim else C.Text, style = MaterialTheme.typography.titleSmall,
@@ -272,8 +283,71 @@ private fun HabitRow(
                 Text(if (h.schedule == Habit.PER_WEEK) "weeks" else "days", color = C.Faint, style = MaterialTheme.typography.labelSmall)
             }
         }
+        DoneButton(h, count, done, 38.dp) {
+            // tap adds one; tapping a finished habit clears the day again
+            if (done) onSetCount(h, today, 0) else onSetCount(h, today, if (h.kind == Habit.COUNT) count + 1 else 1)
+        }
+    }
     }
 }
+
+/** The emoji (or first letter) at the left of a habit row. */
+@Composable
+private fun HabitIcon(h: Habit, done: Boolean, size: androidx.compose.ui.unit.Dp) {
+    Box(
+        Modifier.size(size).clip(CircleShape).background(if (done) C.Done.copy(alpha = 0.22f) else C.SurfaceTop),
+        contentAlignment = Alignment.Center,
+    ) {
+        if (h.icon.isNotBlank()) Text(h.icon, fontSize = (size.value * 0.5f).sp)
+        else Text(h.name.trim().take(1).uppercase(), color = C.Dim, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+    }
+}
+
+/** Swipe a row right for the first action, left for the second; the row springs back either way. */
+@Composable
+private fun HabitSwipe(
+    startLabel: String, onStart: () -> Unit, endLabel: String, onEnd: () -> Unit,
+    content: @Composable () -> Unit,
+) {
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    val off = remember { androidx.compose.animation.core.Animatable(0f) }
+    var w by remember { androidx.compose.runtime.mutableFloatStateOf(1f) }
+    val drag = androidx.compose.foundation.gestures.rememberDraggableState { d ->
+        scope.launch { off.snapTo((off.value + d).coerceIn(-w * 0.5f, w * 0.5f)) }
+    }
+    val trigger = w * 0.28f
+    Box(Modifier.fillMaxWidth().onSizeChanged { w = it.width.toFloat().coerceAtLeast(1f) }) {
+        val x = off.value
+        if (x != 0f) Box(
+            Modifier.matchParentSize().background(if (x > 0) C.Done else C.Accent).padding(horizontal = 22.dp),
+            contentAlignment = if (x > 0) Alignment.CenterStart else Alignment.CenterEnd,
+        ) {
+            Text(
+                if (x > 0) startLabel else endLabel, color = C.AccentOn, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold,
+                modifier = Modifier.alpha((kotlin.math.abs(x) / trigger).coerceIn(0.3f, 1f)),
+            )
+        }
+        Box(
+            Modifier.offset { androidx.compose.ui.unit.IntOffset(off.value.roundToInt(), 0) }
+                .draggable(
+                    drag, androidx.compose.foundation.gestures.Orientation.Horizontal,
+                    onDragStopped = {
+                        val v = off.value
+                        if (v > trigger) onStart() else if (v < -trigger) onEnd()
+                        off.animateTo(0f, androidx.compose.animation.core.spring(stiffness = 500f))
+                    },
+                ),
+        ) { content() }
+    }
+}
+
+private val HABIT_ICONS = listOf(
+    "\uD83D\uDCA7", "\uD83C\uDFC3", "\uD83E\uDDD8", "\uD83D\uDCDA", "\uD83D\uDCAA", "\uD83E\uDD57", "\uD83D\uDE34", "\uD83D\uDEB4",
+    "\uD83C\uDFCA", "\uD83D\uDEB6", "\uD83E\uDDE0", "\u270D\uFE0F", "\uD83C\uDFB8", "\uD83C\uDFA8", "\uD83D\uDCBB", "\uD83E\uDDF9",
+    "\uD83E\uDEA5", "\uD83D\uDC8A", "\u2600\uFE0F", "\uD83C\uDF19", "\uD83C\uDF4E", "\u2615", "\uD83D\uDEAD", "\uD83D\uDE4F",
+    "\uD83D\uDCF5", "\uD83D\uDCB0", "\uD83C\uDF31", "\uD83D\uDC15", "\uD83E\uDDFA", "\uD83D\uDCDD", "\uD83C\uDFAF", "\u2764\uFE0F",
+    "\uD83D\uDECF\uFE0F", "\uD83D\uDEBF", "\uD83E\uDD64", "\uD83E\uDD66", "\uD83D\uDCD6", "\uD83C\uDFA7", "\uD83D\uDCC5", "\uD83E\uDDF4",
+)
 
 private fun habitLevelColor(level: Int): Color = when (level) {
     0 -> C.SurfaceTop
@@ -291,12 +365,15 @@ private fun DoneButton(h: Habit, count: Int, done: Boolean, size: androidx.compo
             .tap(onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
-        if (h.kind == Habit.COUNT && !done) {
-            Text("$count", color = C.Text, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+        if (!done) {
+            // not done: an empty ring (with the count so far for a counting habit), never a tick
+            Box(Modifier.fillMaxSize().border(2.dp, C.Faint.copy(alpha = 0.55f), CircleShape), contentAlignment = Alignment.Center) {
+                if (h.kind == Habit.COUNT && count > 0) Text("$count", color = C.Text, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+            }
         } else {
             Canvas(Modifier.size(size * 0.5f)) {
                 val s = this.size.minDimension
-                val col = if (done) C.AccentOn else C.Faint
+                val col = C.AccentOn
                 val sw = 2.6.dp.toPx()
                 drawLine(col, Offset(s * 0.12f, s * 0.54f), Offset(s * 0.40f, s * 0.80f), sw, StrokeCap.Round)
                 drawLine(col, Offset(s * 0.40f, s * 0.80f), Offset(s * 0.90f, s * 0.20f), sw, StrokeCap.Round)
@@ -431,7 +508,7 @@ private fun HabitInfo(label: String, value: String) {
 }
 
 /** The sheet that makes or changes a habit. */
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 private fun HabitSheet(
     initial: Habit,
@@ -475,6 +552,28 @@ private fun HabitSheet(
                     },
                     modifier = Modifier.fillMaxWidth(),
                 )
+            }
+
+            HabitLabel("Icon") {
+                var openIcons by remember { mutableStateOf(false) }
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Box(Modifier.clip(CircleShape).tap { openIcons = !openIcons }) { HabitIcon(h, false, 48.dp) }
+                        Text(if (openIcons) "Pick one" else "Tap to choose", color = C.Dim, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+                        if (h.icon.isNotBlank()) Text("None", color = C.Dim, style = MaterialTheme.typography.labelLarge, modifier = Modifier.clip(CircleShape).tap { h = h.copy(icon = "") }.padding(8.dp))
+                    }
+                    if (openIcons) androidx.compose.foundation.layout.FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        HABIT_ICONS.forEach { e ->
+                            Box(
+                                Modifier.size(44.dp).clip(CircleShape).background(if (h.icon == e) C.AccentSoft else C.SurfaceHi)
+                                    .tap { h = h.copy(icon = e); openIcons = false },
+                                contentAlignment = Alignment.Center,
+                            ) { Text(e, fontSize = 22.sp) }
+                        }
+                    }
+                }
             }
 
             HabitLabel("Type") {

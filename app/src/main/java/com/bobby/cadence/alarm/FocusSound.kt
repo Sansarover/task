@@ -4,6 +4,9 @@ import android.content.Context
 import android.media.AudioAttributes
 import android.media.MediaPlayer
 import android.net.Uri
+import android.os.Handler
+import android.os.Looper
+import android.os.SystemClock
 import com.bobby.cadence.data.AppSettings
 
 /**
@@ -62,18 +65,55 @@ object FocusSound {
     /** true while the Sound sheet is open, so a tap on a track can be heard before a session starts */
     @Volatile var previewing: Boolean = false
 
-    private fun volume(s: AppSettings): Float = (s.soundVolume / 100f).let { it * it }
+    private fun volume(s: AppSettings): Float = (s.soundVolume / 100f).let { it * it } * fade
+
+    // sounds come in and go out slowly, never with a click
+    @Volatile private var fade = 1f
+    private var rampTarget = 1f
+    private var ramp: Runnable? = null
+    private val ui = Handler(Looper.getMainLooper())
+
+    private fun applyVolume(s: AppSettings) {
+        val v = volume(s)
+        synchronized(this) { try { current?.setVolume(v, v); pending?.setVolume(v, v) } catch (e: Exception) { } }
+    }
+
+    private fun rampTo(target: Float, ms: Long, s: AppSettings, done: (() -> Unit)? = null) {
+        ramp?.let { ui.removeCallbacks(it) }
+        val from = fade
+        val t0 = SystemClock.uptimeMillis()
+        rampTarget = target
+        val r = object : Runnable {
+            override fun run() {
+                val k = ((SystemClock.uptimeMillis() - t0).toFloat() / ms).coerceIn(0f, 1f)
+                fade = from + (target - from) * k
+                applyVolume(s)
+                if (k < 1f) ui.postDelayed(this, 40) else { ramp = null; done?.invoke() }
+            }
+        }
+        ramp = r
+        ui.post(r)
+    }
+
+    /** lets the sound die away, then stops it */
+    private fun fadeOutAndRelease(s: AppSettings) {
+        if (current == null) { release(); return }
+        if (rampTarget == 0f && ramp != null) return
+        rampTo(0f, 1200, s) { release() }
+    }
 
     @Synchronized
     fun sync(ctx: Context, st: FocusState, s: AppSettings) {
         val running = st.active && st.running && st.phase == 0
-        if (s.soundTrack.isBlank() || !(running || previewing)) { release(); return }
+        if (s.soundTrack.isBlank()) { release(); return }
+        if (!(running || previewing)) { fadeOutAndRelease(s); return }
         val chosen = all(ctx, s).firstOrNull { it.id == s.soundTrack }
         if (chosen == null) { release(); return }
         val cur = current
         if (cur != null && playingId.isNotEmpty() && playingRepeat == s.soundRepeat && (playingId == chosen.id || startedWith == chosen.id)) {
             val v = volume(s)
             try { cur.setVolume(v, v); pending?.setVolume(v, v); if (!cur.isPlaying && prepared) cur.start() } catch (e: Exception) { release() }
+            if (rampTarget != 1f) rampTo(1f, 800, s)
             return
         }
         release()
@@ -107,6 +147,7 @@ object FocusSound {
 
     private fun begin(ctx: Context, t: Track, s: AppSettings) {
         val g = gen
+        fade = 0f
         val mp = open(ctx, t, s) ?: return
         current = mp
         playingId = t.id
@@ -118,6 +159,7 @@ object FocusSound {
                 if (g != gen || current !== p) { try { p.release() } catch (e: Exception) { }; return@synchronized }
                 prepared = true
                 try { p.start() } catch (e: Exception) { release(); return@synchronized }
+                rampTo(1f, if (previewing) 500L else 3500L, s)
                 watch(ctx, p, t, s, g)
             }
         }
@@ -167,6 +209,10 @@ object FocusSound {
     @Synchronized
     fun release() {
         gen++
+        ramp?.let { ui.removeCallbacks(it) }
+        ramp = null
+        fade = 1f
+        rampTarget = 1f
         for (p in listOf(current, pending)) {
             try { p?.setOnCompletionListener(null); p?.setOnPreparedListener(null); p?.release() } catch (e: Exception) { }
         }

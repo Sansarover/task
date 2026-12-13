@@ -127,6 +127,12 @@ object FocusWall {
     } catch (e: Exception) { null }
 }
 
+/** things the running screen shares with the home screen for this session only */
+object FocusUi {
+    /** false after "exit full screen": the bars and tab bar come back until the next session */
+    var expanded by androidx.compose.runtime.mutableStateOf(true)
+}
+
 @Composable
 fun rememberFocusWallpaper(enabled: Boolean, version: Int): ImageBitmap? {
     val ctx = LocalContext.current

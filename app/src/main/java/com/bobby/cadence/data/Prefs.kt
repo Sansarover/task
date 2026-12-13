@@ -104,6 +104,8 @@ data class AppSettings(
     val calWeekView: Boolean = false,
     /** tasks that belong to a project also appear in All tasks, Today and the other views */
     val projectsInViews: Boolean = true,
+    /** list a task's steps under it on the task lists */
+    val showSteps: Boolean = true,
     /** the seed colour behind the Custom accent (ARGB) */
     val accentSeed: Int = 0xFF8B5CF6.toInt(),
     /** a short burst of confetti when today's last task is done */
@@ -240,6 +242,7 @@ class Prefs(ctx: Context) {
             calHideCompleted = sp.getBoolean("calHideCompleted", d.calHideCompleted),
             calWeekView = sp.getBoolean("calWeekView", d.calWeekView),
             projectsInViews = sp.getBoolean("projectsInViews", d.projectsInViews),
+            showSteps = sp.getBoolean("showSteps", d.showSteps),
             accentSeed = sp.getInt("accentSeed", d.accentSeed),
             confetti = sp.getBoolean("confetti", d.confetti),
             addToPhone = sp.getBoolean("addToPhone", d.addToPhone),
@@ -329,6 +332,7 @@ class Prefs(ctx: Context) {
             .putBoolean("calHideCompleted", n.calHideCompleted)
             .putBoolean("calWeekView", n.calWeekView)
             .putBoolean("projectsInViews", n.projectsInViews)
+            .putBoolean("showSteps", n.showSteps)
             .putInt("accentSeed", n.accentSeed)
             .putBoolean("confetti", n.confetti)
             .putBoolean("addToPhone", n.addToPhone)

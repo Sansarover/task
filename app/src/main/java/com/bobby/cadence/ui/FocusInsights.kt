@@ -83,6 +83,11 @@ fun FocusInsights(
         if (tagFilter == null) sessions else sessions.filter { it.tag.ifBlank { UNTAGGED } == tagFilter }
     }
     val perDay = remember(filtered) { filtered.groupBy { dayOf(it, zone) }.mapValues { e -> e.value.sumOf { it.seconds } } }
+    // the same tag colours as the Focus page and the widget; untagged time uses the accent
+    val tagColor: (String) -> Color = { t -> if (t == UNTAGGED || t.isBlank()) C.Accent else Color(com.bobby.cadence.data.TagColors.argb(settings.tagColor(t))) }
+    val perDayTag = remember(filtered) {
+        filtered.groupBy { dayOf(it, zone) }.mapValues { e -> e.value.groupBy { it.tag.ifBlank { UNTAGGED } }.mapValues { g -> g.value.sumOf { it.seconds } } }
+    }
 
     val rangeStart: LocalDate? = when (range) {
         0 -> today.minusDays(6)
@@ -116,9 +121,8 @@ fun FocusInsights(
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     listOf("7 days", "30 days", "All time").forEachIndexed { i, l -> Pill(l, selected = range == i) { range = i } }
                 }
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Pill("All tags", selected = tagFilter == null) { tagFilter = null }
-                    tags.forEach { t -> Pill(t, selected = tagFilter == t) { tagFilter = if (tagFilter == t) null else t } }
+                if (tags.isNotEmpty()) Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(C.SurfaceHi)) {
+                    ChoiceRow("Tag", null, listOf<Pair<String?, String>>(null to "All tags") + tags.map { it to it }, tagFilter) { tagFilter = it }
                 }
             }
 
@@ -159,7 +163,7 @@ fun FocusInsights(
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 SectionLabel(if (range == 0) "This week" else "Last 30 days", color = C.Accent)
                 val days = if (range == 0) 7 else 30
-                Bars(perDay, today, days, if (days == 7) 120 else 70)
+                Bars(perDay, perDayTag, tagColor, today, days, if (days == 7) 120 else 70)
             }
 
             // by tag
@@ -172,12 +176,13 @@ fun FocusInsights(
                     val max = byTag.first().value.coerceAtLeast(1)
                     byTag.forEach { (t, sec) ->
                         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Row {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Box(Modifier.padding(end = 8.dp).size(10.dp).clip(CircleShape).background(tagColor(t)))
                                 Text(t, color = C.Text, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
                                 Text(durText(sec) + "  ·  " + (sec * 100 / totalSec.coerceAtLeast(1)) + "%", color = C.Dim, style = MaterialTheme.typography.bodySmall)
                             }
                             Box(Modifier.fillMaxWidth().height(8.dp).clip(CircleShape).background(C.SurfaceHi)) {
-                                Box(Modifier.fillMaxWidth(sec.toFloat() / max).height(8.dp).clip(CircleShape).background(C.Accent))
+                                Box(Modifier.fillMaxWidth(sec.toFloat() / max).height(8.dp).clip(CircleShape).background(tagColor(t)))
                             }
                         }
                     }
@@ -193,7 +198,7 @@ fun FocusInsights(
                         Modifier.fillMaxWidth().padding(vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
-                        Box(Modifier.size(8.dp).clip(CircleShape).background(if (s.completed || s.mode == 1) C.Accent else C.Faint))
+                        Box(Modifier.size(8.dp).clip(CircleShape).background(if (s.tag.isNotBlank()) tagColor(s.tag) else if (s.completed || s.mode == 1) C.Accent else C.Faint))
                         Column(Modifier.weight(1f)) {
                             Text(
                                 s.taskTitle.ifBlank { s.tag.ifBlank { if (s.mode == 1) "Freestyle" else "Focus" } },
@@ -303,7 +308,10 @@ private fun Heatmap(perDay: Map<LocalDate, Int>, today: LocalDate, mondayFirst: 
 }
 
 @Composable
-private fun Bars(perDay: Map<LocalDate, Int>, today: LocalDate, days: Int, heightDp: Int) {
+private fun Bars(
+    perDay: Map<LocalDate, Int>, perDayTag: Map<LocalDate, Map<String, Int>>, tagColor: (String) -> Color,
+    today: LocalDate, days: Int, heightDp: Int,
+) {
     val list = (days - 1 downTo 0).map { today.minusDays(it.toLong()) }
     val max = list.maxOf { perDay[it] ?: 0 }.coerceAtLeast(60)
     Row(Modifier.fillMaxWidth().height((heightDp + 26).dp), horizontalArrangement = Arrangement.spacedBy(if (days == 7) 10.dp else 3.dp), verticalAlignment = Alignment.Bottom) {
@@ -312,11 +320,19 @@ private fun Bars(perDay: Map<LocalDate, Int>, today: LocalDate, days: Int, heigh
             Column(Modifier.weight(1f).fillMaxHeight(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Bottom) {
                 if (days == 7 && sec > 0) Text(durText(sec), color = C.Dim, style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp), maxLines = 1)
                 Spacer(Modifier.height(3.dp))
-                Box(
+                val parts = perDayTag[d].orEmpty().entries.sortedByDescending { it.value }
+                Column(
                     Modifier.fillMaxWidth().height(((heightDp - 16) * sec.toFloat() / max).coerceAtLeast(if (sec > 0) 4f else 2f).dp)
                         .clip(RoundedCornerShape(if (days == 7) 8.dp else 3.dp))
-                        .background(if (sec > 0) (if (d == today) C.Accent else C.Accent.copy(alpha = 0.55f)) else C.SurfaceHi),
-                )
+                        .background(C.SurfaceHi),
+                    verticalArrangement = Arrangement.Bottom,
+                ) {
+                    // one block per tag, in the tag's colour; past days are a little softer
+                    val total = parts.sumOf { it.value }.coerceAtLeast(1)
+                    parts.reversed().forEach { (t, v) ->
+                        Box(Modifier.fillMaxWidth().weight(v.toFloat() / total).background(tagColor(t).copy(alpha = if (d == today) 1f else 0.8f)))
+                    }
+                }
                 Spacer(Modifier.height(6.dp))
                 if (days == 7) Text(
                     d.dayOfWeek.getDisplayName(TextStyle.NARROW, Locale.getDefault()),

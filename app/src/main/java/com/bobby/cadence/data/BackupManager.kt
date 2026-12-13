@@ -103,7 +103,7 @@ object BackupManager {
         put("id", h.id); put("name", h.name); put("kind", h.kind); put("goal", h.goal); put("unit", h.unit)
         put("schedule", h.schedule); put("days", h.days); put("perWeek", h.perWeek); put("reminderMin", h.reminderMin)
         put("showOnTasks", h.showOnTasks); put("createdAt", h.createdAt); put("position", h.position)
-        put("everyMin", h.everyMin); put("untilMin", h.untilMin)
+        put("everyMin", h.everyMin); put("untilMin", h.untilMin); put("icon", h.icon)
     }
 
     private fun habitFromJson(o: JSONObject) = Habit(
@@ -111,7 +111,7 @@ object BackupManager {
         unit = o.optString("unit", ""), schedule = o.optInt("schedule", 0), days = o.optInt("days", Habit.ALL_DAYS),
         perWeek = o.optInt("perWeek", 3), reminderMin = o.optInt("reminderMin", -1), showOnTasks = o.optBoolean("showOnTasks", false),
         createdAt = o.optLong("createdAt", System.currentTimeMillis()), position = o.optInt("position", 0),
-        everyMin = o.optInt("everyMin", 0), untilMin = o.optInt("untilMin", 22 * 60),
+        everyMin = o.optInt("everyMin", 0), untilMin = o.optInt("untilMin", 22 * 60), icon = o.optString("icon", ""),
     )
 
     private fun projectToJson(p: Project) = JSONObject().apply {
@@ -238,7 +238,7 @@ object BackupManager {
         put("calHideRepeating", s.calHideRepeating)
         put("calHideCompleted", s.calHideCompleted)
         put("calWeekView", s.calWeekView)
-        put("projectsInViews", s.projectsInViews)
+        put("projectsInViews", s.projectsInViews); put("showSteps", s.showSteps)
         put("accentSeed", s.accentSeed)
         put("confetti", s.confetti)
     }
@@ -300,6 +300,7 @@ object BackupManager {
             calHideCompleted = o.optBoolean("calHideCompleted", cur.calHideCompleted),
             calWeekView = o.optBoolean("calWeekView", cur.calWeekView),
             projectsInViews = o.optBoolean("projectsInViews", cur.projectsInViews),
+            showSteps = o.optBoolean("showSteps", cur.showSteps),
             accentSeed = o.optInt("accentSeed", cur.accentSeed),
             confetti = o.optBoolean("confetti", cur.confetti),
         )

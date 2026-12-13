@@ -14,6 +14,14 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.draw.BlurredEdgeTreatment
+import androidx.compose.ui.draw.blur
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -37,7 +45,10 @@ import kotlin.math.sin
  * With "remove animations" switched on in the phone's settings the waves stand still.
  */
 @Composable
-fun GlassSphere(progress: Float, accent: Color, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+fun GlassSphere(
+    progress: Float, accent: Color, modifier: Modifier = Modifier, ink: Color = Color.White,
+    backdrop: androidx.compose.ui.graphics.ImageBitmap? = null, content: @Composable () -> Unit,
+) {
     val ctx = LocalContext.current
     val still = remember {
         try { Settings.Global.getFloat(ctx.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f } catch (e: Exception) { false }
@@ -46,13 +57,37 @@ fun GlassSphere(progress: Float, accent: Color, modifier: Modifier = Modifier, c
     val wave by rememberInfiniteTransition(label = "wave").animateFloat(
         0f, 1f, infiniteRepeatable(tween(3600, easing = LinearEasing)), label = "phase",
     )
-    Box(modifier.aspectRatio(1f), contentAlignment = Alignment.Center) {
+    var pos by remember { mutableStateOf(Offset.Zero) }
+    val win = androidx.compose.ui.platform.LocalWindowInfo.current.containerSize
+    Box(modifier.aspectRatio(1f).onGloballyPositioned { pos = it.positionInRoot() }, contentAlignment = Alignment.Center) {
+        // frosted glass: the picture behind the sphere, blurred, so it is see-through instead of black
+        if (backdrop != null && android.os.Build.VERSION.SDK_INT >= 31) {
+            Canvas(Modifier.fillMaxSize().clip(CircleShape).blur(26.dp, BlurredEdgeTreatment.Rectangle)) {
+                val iw = backdrop.width.toFloat(); val ih = backdrop.height.toFloat()
+                val k = maxOf(win.width / iw, win.height / ih)
+                val sw = (win.width / k).toInt().coerceAtLeast(1); val sh = (win.height / k).toInt().coerceAtLeast(1)
+                drawImage(
+                    backdrop,
+                    srcOffset = androidx.compose.ui.unit.IntOffset(((iw - sw) / 2f).toInt(), ((ih - sh) / 2f).toInt()),
+                    srcSize = androidx.compose.ui.unit.IntSize(sw, sh),
+                    dstOffset = androidx.compose.ui.unit.IntOffset(-pos.x.toInt(), -pos.y.toInt()),
+                    dstSize = androidx.compose.ui.unit.IntSize(win.width, win.height),
+                )
+            }
+        }
         Canvas(Modifier.fillMaxSize()) {
             val t = if (still) 0f else wave
             val r = size.minDimension / 2f
             val c = center
             val rim = 2.dp.toPx()
-            drawCircle(Color(0xFF101012), r, c) // glass body
+            // glass body: a light tint of the text colour, so it works on any theme and on a picture
+            drawCircle(
+                Brush.radialGradient(
+                    listOf(ink.copy(alpha = if (backdrop != null) 0.16f else 0.14f), ink.copy(alpha = if (backdrop != null) 0.08f else 0.05f)),
+                    center = Offset(c.x - r * 0.25f, c.y - r * 0.35f), radius = r * 1.5f,
+                ),
+                r, c,
+            )
 
             val sphere = Path().apply { addOval(Rect(c, r - rim)) }
             clipPath(sphere) {
@@ -86,7 +121,7 @@ fun GlassSphere(progress: Float, accent: Color, modifier: Modifier = Modifier, c
                 ),
                 r - rim, c,
             )
-            drawCircle(Color.White.copy(0.22f), r - 1.dp.toPx(), c, style = Stroke(2.dp.toPx()))
+            drawCircle(ink.copy(0.28f), r - 1.dp.toPx(), c, style = Stroke(2.dp.toPx()))
             drawArc(
                 Color.White.copy(0.45f), 200f, 50f, false,
                 topLeft = Offset(c.x - r * 0.72f, c.y - r * 0.72f), size = Size(r * 1.44f, r * 1.44f),

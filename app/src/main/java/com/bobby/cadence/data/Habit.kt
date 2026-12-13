@@ -38,6 +38,8 @@ data class Habit(
     val everyMin: Int = 0,
     /** the last minute of the day a repeating reminder may ring (minutes after midnight) */
     val untilMin: Int = 22 * 60,
+    /** an emoji shown at the left of the row; empty = the first letter of the name */
+    val icon: String = "",
 ) {
     companion object {
         const val CHECK = 0

@@ -1,6 +1,8 @@
 package com.bobby.cadence.ui
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.statusBars
@@ -198,10 +200,13 @@ fun FocusScreen(
 
     // while a round is active the page turns into a calm full-screen timer, on your picture if you chose one
     val calm = state.active
-    val ink = if (calm) Color.White else C.Text
-    val wall = rememberFocusWallpaper(settings.focusWallpaper && calm, settings.focusWallVer)
-    Box(Modifier.fillMaxSize().background(if (calm) Color(0xFF0B0F14) else C.Bg)) {
-        if (calm) {
+    // everything eases between the two looks instead of switching at once
+    val calmT by animateFloatAsState(if (calm) 1f else 0f, tween(800), label = "calm")
+    val ink = androidx.compose.ui.graphics.lerp(C.Text, Color.White, calmT)
+    val wall = rememberFocusWallpaper(settings.focusWallpaper, settings.focusWallVer)
+    LaunchedEffect(state.active) { if (state.active) FocusUi.expanded = true }
+    Box(Modifier.fillMaxSize().background(C.Bg)) {
+        if (calmT > 0.001f) Box(Modifier.fillMaxSize().graphicsLayer { alpha = calmT }.background(Color(0xFF0B0F14))) {
             if (wall != null) {
                 Image(wall, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
                 Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.38f), Color.Black.copy(alpha = 0.14f), Color.Black.copy(alpha = 0.55f)))))
@@ -210,9 +215,14 @@ fun FocusScreen(
             }
         }
         Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.statusBars.union(WindowInsets.displayCutout)).navigationBarsPadding()) {
-            if (calm) {
+            AnimatedContent(calm, transitionSpec = { fadeIn(tween(500)) togetherWith fadeOut(tween(300)) }, label = "top-row") { isCalm ->
+            if (isCalm) {
                 Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Spacer(Modifier.size(44.dp))
+                    if (settings.focusFullscreen) Box(
+                        Modifier.size(44.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.14f)).tap { FocusUi.expanded = !FocusUi.expanded },
+                        contentAlignment = Alignment.Center,
+                    ) { GlyphIcon(if (FocusUi.expanded) Glyph.SHRINK else Glyph.EXPAND, Color.White, size = 22.dp) }
+                    else Spacer(Modifier.size(44.dp))
                     Row(Modifier.weight(1f), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
                         Box(Modifier.size(9.dp).clip(CircleShape).background(phaseColor))
                         Text(
@@ -232,8 +242,9 @@ fun FocusScreen(
                     IconTap(Glyph.CHART, "Insights", { showInsights = true })
                 }
             }
+            }
 
-            Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = if (calm) Alignment.Center else Alignment.TopCenter) {
+            Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = androidx.compose.ui.BiasAlignment(0f, calmT - 1f)) {
             Column(
                 Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 22.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
@@ -302,9 +313,9 @@ fun FocusScreen(
                                 }
                             }
                         }
-                        val big = Modifier.widthIn(max = if (state.active) 360.dp else 300.dp).fillMaxWidth(if (state.active) 0.9f else 0.82f)
+                        val big = Modifier.widthIn(max = 340.dp).fillMaxWidth(0.88f)
                         if (settings.focusLook == 1) ClockDial(progress, phaseColor, big, ink) { pomoCenter() }
-                        else GlassSphere(progress, phaseColor, big) { pomoCenter() }
+                        else GlassSphere(progress, phaseColor, big, ink, wall.takeIf { calmT > 0.5f }) { pomoCenter() }
                     } else {
                         val goal = if (state.active) state.goalMin else settings.freestyleGoalMin
                         val elapsed = if (state.active) state.elapsed(now) else 0L
@@ -314,7 +325,7 @@ fun FocusScreen(
                             else -> (elapsed % 60_000L) / 60_000f
                         }
                         val animP by animateFloatAsState(p, tween(260, easing = LinearEasing), label = "freeRing")
-                        val ringMod = Modifier.widthIn(max = 320.dp).fillMaxWidth(0.9f)
+                        val ringMod = Modifier.widthIn(max = 340.dp).fillMaxWidth(0.88f)
                         val openCenter: @Composable () -> Unit = {
                             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                 Text(
@@ -343,7 +354,7 @@ fun FocusScreen(
 
                 // ---- tag + task ----
                 val tagShown = if (state.active) state.tag else tag
-                if (state.active) {
+                AnimatedVisibility(state.active, enter = fadeIn(tween(600)), exit = fadeOut(tween(150))) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         if (tagShown.isNotBlank()) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             Box(Modifier.size(10.dp).clip(CircleShape).background(Color(TagColors.argb(settings.tagColor(tagShown)))))
@@ -354,7 +365,8 @@ fun FocusScreen(
                             maxLines = 1, overflow = TextOverflow.Ellipsis,
                         )
                     }
-                } else {
+                }
+                AnimatedVisibility(!state.active, enter = fadeIn(tween(500)), exit = fadeOut(tween(200)) + shrinkVertically(tween(300))) {
                     val newKey = "\u0000new"
                     val tagOptions = listOf("" to "No tag") + settings.focusTags.map { it to it } + (newKey to "+ New tag")
                     Card0 {
@@ -371,7 +383,7 @@ fun FocusScreen(
                 }
 
                 // ---- goal ----
-                if (settings.dailyGoalMin > 0 && !state.active) {
+                AnimatedVisibility(settings.dailyGoalMin > 0 && !state.active, enter = fadeIn(tween(500)), exit = fadeOut(tween(200)) + shrinkVertically(tween(300))) {
                     val frac = (doneToday / 60f / settings.dailyGoalMin).coerceIn(0f, 1f)
                     val fr by animateFloatAsState(frac, tween(400), label = "goal")
                     Column(Modifier.fillMaxWidth().padding(top = 22.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -406,11 +418,12 @@ fun FocusScreen(
             }
 
             // ---- controls ----
+            AnimatedContent(state.active, transitionSpec = { fadeIn(tween(600)) togetherWith fadeOut(tween(250)) }, label = "controls") { act ->
             Row(
                 Modifier.fillMaxWidth().padding(horizontal = 22.dp).padding(bottom = 22.dp),
                 horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically,
             ) {
-                if (!state.active) {
+                if (!act) {
                     Box(
                         Modifier.height(54.dp).clip(RoundedCornerShape(27.dp)).accentFill(RoundedCornerShape(27.dp)).tap {
                             onSettings { it.copy(lastTag = tag) }
@@ -431,6 +444,7 @@ fun FocusScreen(
                     if (state.mode == 0) GlassButton(Glyph.SKIP, 60.dp, onClick = onSkip)
                     else Box(Modifier.size(60.dp))
                 }
+            }
             }
         }
 

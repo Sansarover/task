@@ -19,7 +19,7 @@ import androidx.compose.ui.unit.dp
 enum class Glyph {
     PLAY, PAUSE, STOP, SKIP, HOURGLASS, TIMER, CHART, TUNE, FOCUS, TASKS,
     GEAR, PLUS, BACK, CLOSE, SORT, CALENDAR, SEARCH, MENU, BELL, INFO, DRIVE, PICTURE, CHECK_CIRCLE, SHARE, LOCK, CHEVRON, HELP, PALETTE,
-    FLAG, REPEAT, FOLDER, CLOCK, TRASH, NOTE, SOUND,
+    FLAG, REPEAT, FOLDER, CLOCK, TRASH, NOTE, SOUND, EXPAND, SHRINK,
 }
 
 @Composable
@@ -235,6 +235,20 @@ fun GlyphIcon(glyph: Glyph, tint: Color, modifier: Modifier = Modifier, size: Dp
                 drawLine(tint, p(0.41f, 0.74f), p(0.41f, 0.26f), sw, StrokeCap.Round)
                 drawLine(tint, p(0.83f, 0.66f), p(0.83f, 0.18f), sw, StrokeCap.Round)
                 drawLine(tint, p(0.41f, 0.26f), p(0.83f, 0.18f), sw * 1.5f, StrokeCap.Round)
+            }
+            Glyph.EXPAND -> {
+                // four corners pointing outwards: go full screen
+                for ((cx, cy, dx, dy) in listOf(listOf(0.2f, 0.2f, 1f, 1f), listOf(0.8f, 0.2f, -1f, 1f), listOf(0.2f, 0.8f, 1f, -1f), listOf(0.8f, 0.8f, -1f, -1f))) {
+                    drawLine(tint, p(cx, cy), p(cx + dx * 0.22f, cy), sw, StrokeCap.Round)
+                    drawLine(tint, p(cx, cy), p(cx, cy + dy * 0.22f), sw, StrokeCap.Round)
+                }
+            }
+            Glyph.SHRINK -> {
+                // four corners pointing inwards: leave full screen
+                for ((cx, cy, dx, dy) in listOf(listOf(0.36f, 0.36f, -1f, -1f), listOf(0.64f, 0.36f, 1f, -1f), listOf(0.36f, 0.64f, -1f, 1f), listOf(0.64f, 0.64f, 1f, 1f))) {
+                    drawLine(tint, p(cx, cy), p(cx + dx * 0.22f, cy), sw, StrokeCap.Round)
+                    drawLine(tint, p(cx, cy), p(cx, cy + dy * 0.22f), sw, StrokeCap.Round)
+                }
             }
             Glyph.NOTE -> {
                 drawLine(tint, p(0.2f, 0.3f), p(0.8f, 0.3f), sw, StrokeCap.Round)

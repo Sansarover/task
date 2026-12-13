@@ -7,33 +7,28 @@ package com.bobby.cadence.data
  * Write for people, not for developers: what they can do now, in a sentence each.
  */
 object ReleaseNotes {
-    class Entry(val version: String, val title: String, val points: List<String>)
+    class Entry(val version: String, val title: String, val new: List<String>, val fixes: List<String> = emptyList())
 
     val all: List<Entry> = listOf(
         Entry(
-            "4.7.0", "A calmer full-screen Focus, real sounds, tag colours, faster widgets",
-            listOf(
-                "Focus now fills the whole screen, status bar included, while a round runs. Swipe from the edge to peek at the bars.",
-                "The running timer is centred and restful, on a picture of your own if you like. Choose a glass sphere or a clock face in the Focus settings.",
-                "Ambient sounds are now real recordings (rain, waves, fire, brown noise, a ticking clock) and they loop without a gap. You can still add your own tracks.",
-                "A chime when a focus round or break ends, and your own sound for task and habit reminders. Your phone's ringtone stays the default.",
-                "Every focus tag has a colour. They show in the Focus widget's seven day chart.",
-                "Focus page: fewer buttons. Tag, task and timer are now rows, and the settings use lists instead of rows of chips. Tap a tag in the Focus settings to change its colour.",
-                "The clock face now looks the same for the Pomodoro and the open timer. The running screen is centred, stays clear of the camera, and the light theme is easier to read.",
-                "Calendar: a repeating task you finished late now stays on the day it was due.",
-                "Widgets change faster: when a task changes, only the small header and the list are updated, not the whole widget.",
+            "4.6.0", "Calmer Focus, habit swipes and icons",
+            new = listOf(
+                "Focus runs full screen on your own wallpaper, as a glass sphere or a clock face. It fades in gently, and one button leaves full screen.",
+                "Real ambient sounds: rain, waves, fire, brown noise, a ticking clock. They fade in slowly and loop without a gap. Add your own tracks too.",
+                "A chime when a round or break ends, and your own sound for task and habit reminders.",
+                "Focus tags have colours, shown in Insights and the Focus widget.",
+                "New Focus widget and Quick Settings tile. Each tag can have its own length.",
+                "Habits: swipe right to mark done, left to edit. Pick an icon for each one. Reminders can repeat through the day.",
+                "Habits can show on the Today widget.",
+                "Steps are listed under their task. Switch it off in Settings.",
+                "Skip date and time reading for one task with a switch, or start with a backslash.",
+                "Widgets update faster.",
             ),
-        ),
-        Entry(
-            "4.6.0", "Focus sounds, a Focus widget, hourly habit reminders",
-            listOf(
-                "Focus sounds: rain, brown noise, fire and a ticking clock are built in, and you can add your own tracks from your phone. Tap the speaker on the Focus page. Sound plays while a round runs.",
-                "Each focus tag can have its own length, like Work 2 hours and Reading 45 minutes. Focus, the tune button, tap a tag's time.",
-                "New Focus widget with today's focus time, your top tag, the week and month, your streak, a seven day chart and a start button. There is also a Focus tile for Quick Settings.",
-                "While a focus round runs, the page now fills the whole screen. Pause to bring the bar back. You can switch this off in the Focus settings.",
-                "Habit reminders can repeat through the day, like water every 2 hours from 8 am to 8 pm. They stop once the habit is done.",
-                "The Today widget can show your habits under the tasks. Customize widget, Show habits.",
-                "Voice input: if a speech engine you picked cannot be used by other apps, Cadence says why and uses the phone default instead.",
+            fixes = listOf(
+                "A repeating task finished late now stays on the day it was due in the calendar.",
+                "Voice input falls back to the phone's own engine when the one you chose refuses other apps.",
+                "Habits no longer show a tick before they are done.",
+                "The running Focus screen keeps clear of the camera, and the light theme is readable.",
             ),
         ),
         Entry(

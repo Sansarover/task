@@ -2,7 +2,14 @@
 
 Notable changes. Newest first. Versions follow [semantic versioning](https://semver.org): a change to the data format or a removed feature is a major version, a new feature is minor, a fix is patch.
 
-## 4.7.0 (2026-12-12)
+## 4.6.0 (2026-12-13)
+- Focus: the running screen fades in instead of switching; a button on it leaves or re-enters full screen. The glass sphere is see-through (blurred wallpaper behind it on Android 12+), and the sphere, clock face and open timer share one size. Ambient sound fades in over a few seconds and out when paused.
+- Habits: swipe a row right for done today (a counting habit jumps to its goal; a finished one is cleared, shown as Undo) and left to edit. Each habit has an emoji icon on the left; the round button on the right is an empty ring until done (database version 9, `icon`).
+- Tasks: steps of a project task are listed under it (Settings, "Show steps under tasks") and can be ticked there.
+- Quick add: "Read dates and times" switch for one task, or start the text with a backslash, to add exactly what was typed.
+- Insights: bars are stacked by tag colour, the tag list uses the same colours, and the tag filter is a list.
+- What's new now has two groups per release, New and Bug fixes.
+- Audio: `tools/convert-audio.sh` turns your files into the `res/raw` mp3s with the right names.
 - Focus: true full screen while a round runs. The system status and navigation bars hide too (swipe from the edge to show them briefly); pausing brings everything back.
 - Focus: the running page is now a calm centred timer: "Focus" label, the timer, and glass stop / pause / skip buttons. Optional own wallpaper (Focus settings, Wallpaper; a copy is kept in the app, not part of backups). Timer look: glass sphere or clock face with tick marks.
 - Sounds: the synthesised sounds are gone. Ambient sounds (rain, waves, fire, brown noise, ticking clock) are audio files in `res/raw` (`amb_*`), looped without a gap using chained players; own tracks still work. The sound icon is now music notes, and the Sound and Insights buttons are spaced apart.
@@ -13,7 +20,6 @@ Notable changes. Newest first. Versions follow [semantic versioning](https://sem
 - Calendar (issue #19): a finished repeating task now stays on the date it was due, also when it was completed late. It adds no dots into the future (the next occurrence does that). Hidden when "Repeating tasks" or "Completed tasks" is off.
 - Widgets: data changes now send only the header picture and reload the list (`partiallyUpdateAppWidget`), and the Today panel is a tinted shape instead of a full-size picture on Android 12+. Full redraws remain for the widget's look, size, accent and the "Refresh widgets" button.
 
-## 4.6.0 (2026-12-11)
 - Focus: ambient sound. Rain, brown noise, fire and a ticking clock. Add your own tracks from the phone (up to 26, kept as links; Cadence never copies them). Volume, "Repeat one" or "Repeat all" (the tracks you added, one after another). Plays while a focus round runs, and while the Sound sheet is open so you can hear a choice.
 - Focus: each tag can have its own Pomodoro length (Focus settings, tap the time beside a tag). A linked task's own duration still wins. Later rounds of the same session use the tag's length too.
 - Focus: while a round is running the Focus page covers the whole screen and the bottom bar slides away; pausing brings it back. Switch it off with "Full screen while running" in the Focus settings. The sphere is a little larger while running.

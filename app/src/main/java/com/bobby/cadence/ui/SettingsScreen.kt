@@ -388,6 +388,7 @@ private fun TasksPage(
             row { SwitchRow("Plan your day button", "A button on Home that turns your chosen tasks into a short list", s.showPlanCard) { v -> onChange { it.copy(showPlanCard = v) } } }
             row { SwitchRow("Sunday review card", "A short look back at the week", s.showReviewCard) { v -> onChange { it.copy(showReviewCard = v) } } }
             row { SwitchRow("Fold away completed", "The Completed list starts closed", s.collapseCompleted) { v -> onChange { it.copy(collapseCompleted = v) } } }
+            row { SwitchRow("Show steps under tasks", "The steps of a project task, listed below it; tap one to tick it", s.showSteps) { v -> onChange { it.copy(showSteps = v) } } }
             row { SwitchRow("Project tasks in All tasks and Today", "Off keeps them inside their project only", s.projectsInViews) { v -> onChange { it.copy(projectsInViews = v) } } }
         }
         SGroup(title = "Completed tasks") {

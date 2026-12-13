@@ -168,10 +168,15 @@ fun QuickAddSheet(
     val focus = remember { FocusRequester() }
 
     // "#name" picks a project. The tag is blanked out (same length) so the parser's positions still line up.
-    val tagged: Pair<String, com.bobby.cadence.data.Project?> = remember(value.text, projects) { extractProject(value.text, projects) }
+    // adding exactly what was typed: switched off for this task, or the text starts with a backslash
+    var plain by remember { mutableStateOf(false) }
+    val escaped = value.text.trimStart().startsWith("\\")
+    val noParse = plain || escaped || !settings.smartParsing
+    val srcText = if (escaped) value.text.trimStart().removePrefix("\\") else value.text
+    val tagged: Pair<String, com.bobby.cadence.data.Project?> = remember(srcText, projects) { extractProject(srcText, projects) }
     val project = tagged.second ?: projects.firstOrNull { it.uuid == defaultProject && !it.archived }
-    val parsed: ParsedTask? = remember(tagged, defaultDate, settings.smartParsing) {
-        if (!settings.smartParsing) null else parser.parse(tagged.first, defaultDate)
+    val parsed: ParsedTask? = remember(tagged, defaultDate, noParse) {
+        if (noParse) null else parser.parse(tagged.first, defaultDate)
     }
     val draft: Draft = remember(parsed, tagged, project, defaultDate, settings) {
         val base = if (parsed != null) draftFromParsed(parsed, settings)
@@ -187,15 +192,15 @@ fun QuickAddSheet(
     // the list waits for a short pause in typing, so half-written sentences do not flicker in and out
     var settled by remember { mutableStateOf(value.text) }
     LaunchedEffect(value.text) { delay(350); settled = value.text }
-    val multiAll: List<Draft>? = remember(settled, projects, settings, defaultDate, defaultProject, asEvent) {
-        if (asEvent) null else multiDrafts(settled, parser, settings, projects, defaultDate, defaultProject)
+    val multiAll: List<Draft>? = remember(settled, projects, settings, defaultDate, defaultProject, asEvent, noParse) {
+        if (asEvent || noParse) null else multiDrafts(settled, parser, settings, projects, defaultDate, defaultProject)
     }
     val multi: List<Draft>? = if (keepOne) null else multiAll?.filterIndexed { i, _ -> i !in dropped }?.takeIf { it.isNotEmpty() }
     LaunchedEffect(multiAll?.size) { dropped = emptySet(); if (multiAll == null) keepOne = false }
     val canAdd = if (multi != null) true else draft.title.isNotBlank()
     // colours for the typed text: with several tasks in the box, every task's own date, time and so on is coloured
-    val hlTokens: List<Token> = remember(tagged, parsed, keepOne, asEvent, defaultDate, settings.smartParsing) {
-        if (!settings.smartParsing || parsed == null) emptyList()
+    val hlTokens: List<Token> = remember(tagged, parsed, keepOne, asEvent, defaultDate, noParse) {
+        if (noParse || parsed == null) emptyList()
         else if (keepOne || asEvent) parsed.tokens
         else {
             val whole = tagged.first
@@ -314,7 +319,7 @@ fun QuickAddSheet(
 
     fun submit() {
         // typed a moment ago and not settled yet: work it out again from the exact text
-        val m = if (settled == value.text || keepOne || asEvent) multi
+        val m = if (noParse) null else if (settled == value.text || keepOne || asEvent) multi
         else multiDrafts(value.text, parser, settings, projects, defaultDate, defaultProject)
         if (m != null) {
             if (onAddMany != null) onAddMany(m) else m.forEach { onAdd(it) }
@@ -395,6 +400,19 @@ fun QuickAddSheet(
             if (multi == null && chips.isNotEmpty()) {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     chips.forEach { (t, c) -> Tag(t, c) }
+                }
+            }
+
+            if (settings.smartParsing && !asEvent) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Read dates and times", color = if (noParse) C.Dim else C.Text, style = MaterialTheme.typography.bodyLarge)
+                        Text(
+                            if (escaped) "Off: the text starts with a backslash" else if (plain) "Off for this task: added exactly as typed" else "Off for one task: switch here, or start with a backslash",
+                            color = C.Faint, style = MaterialTheme.typography.bodySmall,
+                        )
+                    }
+                    CadenceSwitch(!noParse, onChange = { plain = !it })
                 }
             }
 

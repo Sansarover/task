@@ -43,6 +43,8 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.wrapContentWidth
@@ -119,6 +121,8 @@ fun TaskRow(
     last: Boolean = true,
     project: Pair<String, androidx.compose.ui.graphics.Color>? = null,
     steps: Pair<Int, Int>? = null,
+    stepList: List<com.bobby.cadence.data.Subtask> = emptyList(),
+    onStep: (com.bobby.cadence.data.Subtask) -> Unit = {},
 ) {
     val density = LocalDensity.current
     val scope = rememberCoroutineScope()
@@ -204,7 +208,7 @@ fun TaskRow(
                 ),
         ) {
             TimelineRow(
-                task, today, is24, showDate, highlight, streak, divider = !last, project = project, steps = steps,
+                task, today, is24, showDate, highlight, streak, divider = !last, project = project, steps = steps, stepList = stepList, onStep = onStep,
                 onToggle = { if (x > 1f || x < -1f) glideTo(0f) else toggle() },
                 onOpen = { if (x > 1f || x < -1f) glideTo(0f) else openNow() },
             )
@@ -225,6 +229,8 @@ private fun TimelineRow(
     onOpen: () -> Unit,
     project: Pair<String, androidx.compose.ui.graphics.Color>? = null,
     steps: Pair<Int, Int>? = null,
+    stepList: List<com.bobby.cadence.data.Subtask> = emptyList(),
+    onStep: (com.bobby.cadence.data.Subtask) -> Unit = {},
 ) {
     val date = task.date
     val time = task.time
@@ -344,6 +350,27 @@ private fun TimelineRow(
                     }
                 }
                 Text(text, style = MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 2.dp))
+            }
+            if (stepList.isNotEmpty() && !task.completed) {
+                Column(Modifier.padding(top = 6.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    stepList.forEach { st ->
+                        Row(
+                            Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).clickable { onStep(st) }.padding(vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            Box(
+                                Modifier.size(16.dp).clip(CircleShape)
+                                    .background(if (st.done) C.Done else Color.Transparent)
+                                    .border(1.5.dp, if (st.done) C.Done else C.Faint, CircleShape),
+                                contentAlignment = Alignment.Center,
+                            ) { if (st.done) GlyphIcon(Glyph.CHECK_CIRCLE, C.AccentOn, size = 12.dp) }
+                            Text(
+                                st.title, color = if (st.done) C.Faint else C.Dim, style = MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp),
+                                textDecoration = if (st.done) TextDecoration.LineThrough else null, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    }
+                }
             }
         }
 

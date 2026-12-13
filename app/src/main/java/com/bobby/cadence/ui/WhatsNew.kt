@@ -52,14 +52,8 @@ fun WhatsNewDialog(entries: List<ReleaseNotes.Entry>, onDone: () -> Unit) {
                     Column(Modifier.padding(top = if (i == 0) 8.dp else 14.dp)) {
                         Text(e.title, color = C.Text, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.ExtraBold)
                         Text("Version ${e.version}", color = C.Dim, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 2.dp))
-                        Column(Modifier.padding(top = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                            e.points.forEach { p ->
-                                Row(verticalAlignment = Alignment.Top) {
-                                    Box(Modifier.padding(top = 8.dp, end = 12.dp).size(6.dp).clip(CircleShape).background(C.Accent))
-                                    Text(p, color = C.Text, style = MaterialTheme.typography.bodyMedium)
-                                }
-                            }
-                        }
+                        NewsGroup("New", e.new)
+                        NewsGroup("Bug fixes", e.fixes)
                     }
                 }
             }
@@ -69,6 +63,20 @@ fun WhatsNewDialog(entries: List<ReleaseNotes.Entry>, onDone: () -> Unit) {
                 contentAlignment = Alignment.Center,
             ) {
                 Text("Got it", color = C.AccentOn, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+            }
+        }
+    }
+}
+
+@Composable
+private fun NewsGroup(title: String, points: List<String>) {
+    if (points.isEmpty()) return
+    Column(Modifier.padding(top = 14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(title.uppercase(), color = C.Accent, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.SemiBold)
+        points.forEach { p ->
+            Row(verticalAlignment = Alignment.Top) {
+                Box(Modifier.padding(top = 8.dp, end = 12.dp).size(5.dp).clip(CircleShape).background(C.Faint))
+                Text(p, color = C.Text, style = MaterialTheme.typography.bodyMedium)
             }
         }
     }
