@@ -84,7 +84,7 @@ From now on, updates install over each other.
 
 Version numbers: tag `vMAJOR.MINOR.PATCH`. Major for a data-format break or removed feature, minor for features, patch for fixes. The tag becomes `versionName`. `versionCode` is the workflow run number, which only ever goes up; if you ever recreate the repository or workflow, set an offset in the workflow first or phones will refuse the "older" build.
 
-Pushes to `main` also publish a rolling pre-release called "latest" for quick testing.
+Pushes to `main` do not create a release. Dev builds are only a workflow artifact: Actions tab, open the run, download `Cadence-apk` (kept 14 days). Only a `v*` tag creates a release. If you really want a rolling pre-release, run the `Release build` workflow by hand with "publish_latest" ticked.
 
 ## 7. Before every release
 

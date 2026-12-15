@@ -5,6 +5,11 @@ on:
     branches: [main, master]
     tags: ["v*"]
   workflow_dispatch:
+    inputs:
+      publish_latest:
+        description: "Also publish the rolling pre-release 'latest' (leave off for normal testing)"
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -65,10 +70,13 @@ jobs:
           cp app/build/outputs/apk/release/app-release.apk "dist/Cadence-$VERSION.apk"
           cp app/build/outputs/apk/release/app-release.apk dist/Cadence.apk
 
+      # Every push lands here: Actions tab, open the run, download "Cadence-apk" at the bottom.
+      # Dev builds stay off the Releases page, so stores that watch Releases never see them.
       - uses: actions/upload-artifact@v4
         with:
           name: Cadence-apk
           path: dist/Cadence.apk
+          retention-days: 14
 
       # Permanent release for every version tag. Never deleted, so all versions stay on your Releases page.
       - name: Publish versioned release
@@ -88,17 +96,18 @@ jobs:
           done
           exit 1
 
-      # Rolling "latest" for quick installs from the main branch (replaced on each push).
+      # Off by default. Run this workflow by hand with "publish_latest" ticked to get a rolling
+      # pre-release. Normal pushes never create a release, so dev builds cannot reach release watchers.
       - name: Publish rolling latest
-        if: github.ref_type == 'branch'
+        if: github.event_name == 'workflow_dispatch' && inputs.publish_latest
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           for i in 1 2 3; do
             gh release delete latest --cleanup-tag --yes || true
             gh release create latest dist/Cadence.apk \
-              --title "Cadence (latest build)" \
-              --notes "Rolling build from commit ${GITHUB_SHA::7}. Tag a version (git tag v1.1.0) to keep a permanent copy." \
+              --title "Cadence (dev build)" \
+              --notes "Dev build from commit ${GITHUB_SHA::7}. Not a release." \
               --prerelease && exit 0
             echo "Attempt $i failed, retrying..."; sleep 10
           done
