@@ -11,12 +11,13 @@ object ReleaseNotes {
 
     val all: List<Entry> = listOf(
         Entry(
-            "4.7.0", "Countdown, events and softer edges",
+            "4.6.1", "Countdown, events, groups and softer edges",
             new = listOf(
                 "Focus has a Countdown: pick a length like 45 minutes, press start, and it rings at zero. No breaks, and it is saved in your focus history.",
                 "The Focus widget can start on a task you choose. Pick it in the widget's settings.",
                 "Quick add can make an event: two round buttons next to Add switch between a task and an event. An event stays inside Cadence unless you turn on Add to phone calendar.",
                 "Type # in quick add to pick a group. The tag takes the group's colour, and the groups you have are listed as you type.",
+                "Type a # with a new name to make a new group. Cadence tells you it is new while you type, and creates it when you add the task.",
                 "Say how long a task takes: \"write report takes about an hour\" sets its length.",
                 "Pages fade softly at the top and bottom edges instead of cutting off.",
             ),

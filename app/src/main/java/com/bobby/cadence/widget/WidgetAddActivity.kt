@@ -45,6 +45,9 @@ class WidgetAddActivity : ComponentActivity() {
                     is24 = is24,
                     today = LocalDate.now(),
                     projects = projects,
+                    createGroup = { n, c, done ->
+                        CoroutineScope(Dispatchers.Main).launch { done(app.repo.saveProject(com.bobby.cadence.data.Project(name = n, color = c))) }
+                    },
                     onDismiss = { finish() },
                     onAdd = { d ->
                         val task = d.toTask()

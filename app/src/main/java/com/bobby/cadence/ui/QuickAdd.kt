@@ -171,6 +171,8 @@ fun QuickAddSheet(
     phoneCalendarAvailable: Boolean = true,
     /** several tasks typed or spoken at once; null falls back to adding them one by one */
     onAddMany: ((List<Draft>) -> Unit)? = null,
+    /** makes a new group (project) for a "#name" that matches none; calls back with its uuid. Null turns that off. */
+    createGroup: ((name: String, color: Int, done: (String) -> Unit) -> Unit)? = null,
 ) {
     val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val parser = remember { TaskParser() }
@@ -181,7 +183,17 @@ fun QuickAddSheet(
     var eventMode by remember { mutableStateOf(asEvent) }
 
     // "#name" picks a project. The tag is blanked out (same length) so the parser's positions still line up.
-    val tagged: Pair<String, com.bobby.cadence.data.Project?> = remember(value.text, projects) { extractProject(value.text, projects) }
+    val doneColor = C.Done
+    val tagHit = remember(value.text, projects) { findProjectTag(value.text, projects) }
+    // a "#name" that matches no group is the start of a new one: it is shown as such and created when the task is added
+    val newTag: MatchResult? = remember(value.text, projects, eventMode, tagHit, createGroup == null, settings.smartParsing) {
+        if (createGroup == null || eventMode || tagHit != null) null
+        else findNewTag(value.text, if (settings.smartParsing) LiteralText.marker(value.text) else -1)
+    }
+    val tagged: Pair<String, com.bobby.cadence.data.Project?> = remember(value.text, projects, newTag) {
+        val base = extractProject(value.text, projects)
+        if (newTag == null) base else Pair(base.first.replaceRange(newTag.range, " ".repeat(newTag.value.length)), base.second)
+    }
     // a "/" keeps everything after it exactly as typed (no date, time, priority or repeat is read from it)
     val noParse = !settings.smartParsing
     val slashAt = if (noParse) -1 else LiteralText.marker(tagged.first)
@@ -189,10 +201,13 @@ fun QuickAddSheet(
     val literal = if (slashAt >= 0) tagged.first.substring(slashAt + 1) else ""
     val project = tagged.second ?: projects.firstOrNull { it.uuid == defaultProject && !it.archived }
     // "#group": the tag takes its group's colour while you type, and typing "#" lists the groups to pick from
-    val tagHit = remember(value.text, projects) { findProjectTag(value.text, projects) }
-    val hashSpans = remember(tagHit, eventMode) {
-        if (eventMode || tagHit == null) emptyList<Triple<Int, Int, androidx.compose.ui.graphics.Color>>()
-        else listOf(Triple(tagHit.first.range.first, tagHit.first.range.last + 1, androidx.compose.ui.graphics.Color(tagHit.second.color)))
+    val hashSpans = remember(tagHit, newTag, eventMode, doneColor) {
+        val out = ArrayList<Triple<Int, Int, androidx.compose.ui.graphics.Color>>()
+        if (!eventMode) {
+            tagHit?.let { out += Triple(it.first.range.first, it.first.range.last + 1, androidx.compose.ui.graphics.Color(it.second.color)) }
+            newTag?.let { out += Triple(it.range.first, it.range.last + 1, doneColor) }
+        }
+        out
     }
     val hashQuery = remember(value.text) { Regex("(?<![\\p{L}\\p{N}])#([\\p{L}\\p{N}_-]*)$").find(value.text) }
     val hashSuggestions = remember(hashQuery?.value, projects, eventMode) {
@@ -350,7 +365,16 @@ fun QuickAddSheet(
         else multiDrafts(value.text, parser, settings, projects, defaultDate, defaultProject)
         if (m != null) {
             if (onAddMany != null) onAddMany(m) else m.forEach { onAdd(it) }
-        } else if (canAdd) onAdd(finalDraft)
+        } else if (canAdd) {
+            val groupName = if (multi == null) newTag?.groupValues?.get(1) else null
+            if (groupName != null && createGroup != null && !eventMode) {
+                val palette = com.bobby.cadence.data.PROJECT_COLORS
+                createGroup(groupName, palette[projects.size % palette.size]) { uuid ->
+                    say("New group \u201C$groupName\u201D created")
+                    onAdd(finalDraft.copy(projectUuid = uuid))
+                }
+            } else onAdd(finalDraft)
+        }
     }
 
     ModalBottomSheet(
@@ -411,6 +435,7 @@ fun QuickAddSheet(
             draft.rule?.let { chips += "↻ " + it.describe() to C.Accent }
             draft.durationMin?.let { chips += durText(it * 60) to C.Accent }
             if (tagHit != null && !eventMode) chips += "# ${tagHit.second.name}" to androidx.compose.ui.graphics.Color(tagHit.second.color)
+            if (newTag != null && multi == null) chips += "+ ${newTag.groupValues[1]}" to doneColor
             if (draft.priority > 0) chips += priorityLabel(draft.priority) + " priority" to priorityColor(draft.priority)
             if (draft.date != null && parsed?.reminders != null) {
                 if (draft.reminders.isEmpty()) chips += "No reminder" to C.Dim
@@ -450,6 +475,15 @@ fun QuickAddSheet(
                 }
             }
 
+            if (newTag != null && multi == null) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Icon(Icons.Default.Add, null, tint = doneColor, modifier = Modifier.size(16.dp))
+                    Text(
+                        "New group \u201C${newTag.groupValues[1]}\u201D will be created when you add this",
+                        color = doneColor, style = MaterialTheme.typography.bodySmall,
+                    )
+                }
+            }
             if (hashSuggestions.isNotEmpty()) {
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     hashSuggestions.forEach { pr ->
@@ -521,6 +555,20 @@ private fun ModeButton(glyph: Glyph, label: String, on: Boolean, onClick: () -> 
 fun extractProject(text: String, projects: List<com.bobby.cadence.data.Project>): Pair<String, com.bobby.cadence.data.Project?> {
     val hit = findProjectTag(text, projects) ?: return text to null
     return text.replaceRange(hit.first.range, " ".repeat(hit.first.value.length)) to hit.second
+}
+
+/**
+ * The first "#name" in [text] to treat as a new group: callers use it only when no tag matches an existing group.
+ * Tags with no letter in them ("#12") and anything after a "/" (position [slashAt], or -1 for none) are ignored.
+ */
+fun findNewTag(text: String, slashAt: Int): MatchResult? {
+    if ('#' !in text) return null
+    for (m in Regex("(?<![\\p{L}\\p{N}])#([\\p{L}\\p{N}_-]+)").findAll(text)) {
+        if (slashAt >= 0 && m.range.first > slashAt) break
+        if (m.groupValues[1].none { it.isLetter() }) continue
+        return m
+    }
+    return null
 }
 
 /** The first "#name" in [text] that matches a project, with that project. */

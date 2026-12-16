@@ -626,6 +626,7 @@ fun HomeScreen(vm: MainViewModel, command: LaunchCommand?) {
             defaultProject = filter.project,
             asEvent = quickEvent,
             phoneCalendarAvailable = calGranted,
+            createGroup = { n, c, done -> vm.saveProject(com.bobby.cadence.data.Project(name = n, color = c), done) },
             onDismiss = { quickOpen = false; quickAdd = null; quickEvent = false; quickText = "" },
             onAdd = { d ->
                 // added from the calendar view: also written to the phone calendar

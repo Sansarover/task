@@ -2,11 +2,12 @@
 
 Notable changes. Newest first. Versions follow [semantic versioning](https://semver.org): a change to the data format or a removed feature is a major version, a new feature is minor, a fix is patch.
 
-## 4.7.0 (unreleased)
+## 4.6.1 (2026-12-16)
 - Focus: Countdown mode (issue #20). A third mode beside Pomodoro and Open timer: one block of a chosen length (Length row on the card, presets from 15 min to 2 h, or Custom in the Focus settings; setting `countdownMin`). At zero the block is logged as completed, the round-end sound plays and the session ends (no break). Sessions are stored with mode 2.
 - Focus widget (issue #20): its settings have "Start on", a list of open tasks. The play button starts the round on that task (`widgetFocusTaskId`, kept on this phone, not in backups, one choice for all Focus widgets). The Quick Settings tile still starts without a task.
 - Quick add (issue #22): the task and event buttons next to Add switch between a task and an event. An event is no longer added to the phone calendar by default; "Add to phone calendar" is a switch, off at the start.
 - Quick add (issue #21): "#" lists your groups (projects) as you type and the typed tag takes the group's colour, with a "# Group" chip. A phrase like "takes about an hour", "takes 45 min", "will take half an hour" or "lasts 2 hours" sets the task's length, and the length shows as a chip. "for an hour and a half" now reads as 90 minutes.
+- Quick add: a "#name" that matches no group is a new group. The tag turns green, a line says "New group "name" will be created when you add this" and a "+ name" chip shows; adding the task creates the group (next colour in the palette) and files the task in it. Tags with no letter ("#12"), tags after a "/" and events are left alone. If a typed prefix matches exactly one group ("#Wo" and "Work") it picks that group instead.
 - Pages (issue #23): scrolling pages (Focus, Home list, Habits, Insights, Settings) fade out at the top and bottom edge while there is more to scroll, instead of cutting off flat. This is a fade, not a blur: the Compose progressive blur API needs Compose 1.13, Kotlin 2.2 and compileSdk 37.1.
 - Build: pushes to main no longer publish a "latest" pre-release (dev builds are only a workflow artifact); run the Release build workflow by hand with "publish_latest" ticked to get one.
 
