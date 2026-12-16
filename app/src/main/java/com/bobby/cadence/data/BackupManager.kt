@@ -228,6 +228,7 @@ object BackupManager {
         put("focusTags", JSONArray(s.focusTags))
         put("lastTag", s.lastTag)
         put("focusMode", s.focusMode)
+        put("countdownMin", s.countdownMin)
         put("keepScreenOn", s.keepScreenOn)
         put("freestyleGoalMin", s.freestyleGoalMin)
         put("userName", s.userName)
@@ -288,7 +289,8 @@ object BackupManager {
             dailyGoalMin = o.optInt("dailyGoalMin", cur.dailyGoalMin).coerceAtLeast(0),
             focusTags = strings("focusTags", cur.focusTags),
             lastTag = o.optString("lastTag", cur.lastTag),
-            focusMode = o.optInt("focusMode", cur.focusMode).coerceIn(0, 1),
+            focusMode = o.optInt("focusMode", cur.focusMode).coerceIn(0, 2),
+            countdownMin = o.optInt("countdownMin", cur.countdownMin).coerceIn(1, 720),
             keepScreenOn = o.optBoolean("keepScreenOn", cur.keepScreenOn),
             freestyleGoalMin = o.optInt("freestyleGoalMin", cur.freestyleGoalMin).coerceAtLeast(0),
             userName = o.optString("userName", cur.userName),

@@ -160,14 +160,14 @@ object FocusWidget {
         // ---- left: the big number and the totals ----
         val now = System.currentTimeMillis()
         val (big, cap) = when {
-            fs.active && fs.running && fs.mode == 0 -> {
+            fs.active && fs.running && fs.timed -> {
                 val end = now + fs.remaining(now)
                 val pattern = if (android.text.format.DateFormat.is24HourFormat(ctx)) "H:mm" else "h:mm"
                 java.time.format.DateTimeFormatter.ofPattern(pattern).format(Instant.ofEpochMilli(end).atZone(ZoneId.systemDefault())) to
                     (if (fs.phase == 0) "Focus ends" else "Break ends")
             }
             fs.active && fs.running -> dur((fs.elapsed(now) / 1000L).toInt()) to "Focusing"
-            fs.active -> dur(((if (fs.mode == 0) fs.remaining(now) else fs.elapsed(now)) / 1000L).toInt().coerceAtLeast(60)) to (if (fs.waiting) "Ready" else "Paused")
+            fs.active -> dur(((if (fs.timed) fs.remaining(now) else fs.elapsed(now)) / 1000L).toInt().coerceAtLeast(60)) to (if (fs.waiting) "Ready" else "Paused")
             else -> dur(st.today) to "Focus today"
         }
         val bigP = text(s.text, 42f, 800)
@@ -272,7 +272,7 @@ class FocusTileService : TileService() {
         if (Build.VERSION.SDK_INT >= 29) {
             val now = System.currentTimeMillis()
             val sub = when {
-                fs.active && fs.running && fs.mode == 0 -> {
+                fs.active && fs.running && fs.timed -> {
                     val pattern = if (android.text.format.DateFormat.is24HourFormat(this)) "H:mm" else "h:mm a"
                     "Until " + java.time.format.DateTimeFormatter.ofPattern(pattern).format(Instant.ofEpochMilli(now + fs.remaining(now)).atZone(ZoneId.systemDefault()))
                 }

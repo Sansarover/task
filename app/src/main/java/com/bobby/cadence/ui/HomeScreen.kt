@@ -329,7 +329,7 @@ fun HomeScreen(vm: MainViewModel, command: LaunchCommand?) {
                 val listState = rememberLazyListState()
                 LazyColumn(
                     state = listState,
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier.weight(1f).edgeFade(listState),
                     contentPadding = PaddingValues(start = 12.dp, end = 12.dp, bottom = 96.dp),
                     verticalArrangement = Arrangement.spacedBy(0.dp),
                 ) {

@@ -25,7 +25,7 @@ import kotlinx.coroutines.launch
 /** Everything the focus timer needs, stored as plain timestamps so it survives the app being closed. */
 data class FocusState(
     val active: Boolean = false,
-    /** 0 = pomodoro, 1 = freestyle */
+    /** 0 = pomodoro, 1 = freestyle (open timer), 2 = countdown (one block, then it ends) */
     val mode: Int = 0,
     /** 0 = focus, 1 = short break, 2 = long break */
     val phase: Int = 0,
@@ -48,6 +48,8 @@ data class FocusState(
     val goalMin: Int = 0,
 ) {
     val running: Boolean get() = segStart > 0L
+    /** true for the modes that count down to zero (pomodoro and countdown) */
+    val timed: Boolean get() = mode != 1
     fun elapsed(now: Long): Long = elapsedBefore + if (running) (now - segStart).coerceAtLeast(0L) else 0L
     fun remaining(now: Long): Long = (plannedMs - elapsed(now)).coerceAtLeast(0L)
     /** true when it is a break the user has not started yet, or a focus waiting to start */
@@ -103,7 +105,11 @@ class FocusEngine(private val ctx: Context, private val dao: FocusDao, private v
     fun start(mode: Int, tag: String, taskId: Long, taskTitle: String, minutes: Int? = null) {
         val st = prefs.state.value
         val now = System.currentTimeMillis()
-        val planned = if (mode == 0) (minutes ?: st.focusMinFor(tag)) * 60_000L else 0L
+        val planned = when (mode) {
+            0 -> (minutes ?: st.focusMinFor(tag)) * 60_000L
+            2 -> (minutes ?: st.countdownMin) * 60_000L
+            else -> 0L
+        }
         set(
             FocusState(
                 active = true, mode = mode, phase = 0, plannedMs = planned, segStart = now, elapsedBefore = 0L,
@@ -115,10 +121,11 @@ class FocusEngine(private val ctx: Context, private val dao: FocusDao, private v
 
     /** One tap from a widget or the tile: starts a round with the last tag; while one is active it pauses or resumes instead. */
     @Synchronized
-    fun quickStart() {
+    fun quickStart(useWidgetTask: Boolean = false) {
         if (flow.value.active) { toggle(); return }
         val st = prefs.state.value
-        start(st.focusMode, st.lastTag, 0L, "")
+        if (useWidgetTask && st.widgetFocusTaskId != 0L) start(st.focusMode, st.lastTag, st.widgetFocusTaskId, st.widgetFocusTaskTitle)
+        else start(st.focusMode, st.lastTag, 0L, "")
     }
 
     @Synchronized
@@ -164,12 +171,12 @@ class FocusEngine(private val ctx: Context, private val dao: FocusDao, private v
     @Synchronized
     fun onPhaseEnd() {
         val s = flow.value
-        if (!s.active || s.mode != 0 || !s.running) return
+        if (!s.active || !s.timed || !s.running) return
         if (s.remaining(System.currentTimeMillis()) > 2_000L) {
             refreshAlarm(s) // fired early (clock change): put it back
             return
         }
-        advance(natural = true)
+        if (s.mode == 2) finishCountdown(s) else advance(natural = true)
     }
 
     /** After a reboot or a process restart: re-arm the alarm or finish a phase that ended meanwhile. */
@@ -177,8 +184,16 @@ class FocusEngine(private val ctx: Context, private val dao: FocusDao, private v
     fun onBoot() {
         val s = flow.value
         if (!s.active) return
-        if (s.mode == 0 && s.running && s.remaining(System.currentTimeMillis()) <= 0L) advance(natural = true)
+        if (s.timed && s.running && s.remaining(System.currentTimeMillis()) <= 0L) { if (s.mode == 2) finishCountdown(s) else advance(natural = true) }
         else set(s)
+    }
+
+    /** A countdown is one block: log it as completed, ring, and end the session (no break follows). */
+    private fun finishCountdown(s: FocusState) {
+        logSession(s, s.plannedMs, completed = true)
+        alert(s, 0, 0, false, s.rounds + 1)
+        cancelAll()
+        set(FocusState())
     }
 
     private fun advance(natural: Boolean) {
@@ -256,7 +271,7 @@ class FocusEngine(private val ctx: Context, private val dao: FocusDao, private v
     private fun refreshAlarm(s: FocusState) {
         try {
             am.cancel(alarmIntent())
-            if (s.active && s.mode == 0 && s.running) {
+            if (s.active && s.timed && s.running) {
                 val at = System.currentTimeMillis() + s.remaining(System.currentTimeMillis())
                 am.setAlarmClock(AlarmManager.AlarmClockInfo(at, openIntent()), alarmIntent())
             }
@@ -330,14 +345,14 @@ class FocusEngine(private val ctx: Context, private val dao: FocusDao, private v
             b.addAction(btn(if (s.running) "Pause" else "Resume", ACTION_TOGGLE, 1))
             b.addAction(btn("Finish", ACTION_STOP, 3))
         } else {
-            val name = phaseName(s.phase)
+            val name = if (s.mode == 2) "Countdown" else phaseName(s.phase)
             when {
                 s.running -> {
                     b.setContentTitle(name)
                     b.setContentText(sub.ifBlank { "Stay with it" })
                     b.setUsesChronometer(true).setChronometerCountDown(true).setWhen(now + s.remaining(now)).setShowWhen(true)
                     b.addAction(btn("Pause", ACTION_TOGGLE, 1))
-                    b.addAction(btn("Skip", ACTION_SKIP, 2))
+                    if (s.mode == 0) b.addAction(btn("Skip", ACTION_SKIP, 2))
                     b.addAction(btn("Stop", ACTION_STOP, 3))
                 }
                 s.waiting -> {
@@ -361,7 +376,9 @@ class FocusEngine(private val ctx: Context, private val dao: FocusDao, private v
         val nm = NotificationManagerCompat.from(ctx)
         if (!nm.areNotificationsEnabled()) return
         ensureChannels()
-        val (title, text) = if (from.phase == 0) {
+        val (title, text) = if (from.mode == 2) {
+            "Countdown complete" to ("${from.plannedMs / 60_000L} min done" + (if (from.taskTitle.isNotBlank()) " · ${from.taskTitle}" else ""))
+        } else if (from.phase == 0) {
             "Focus complete" to (
                 (if (nextPhase == 2) "Long break time. " else "Take a short break. ") +
                     "Round $rounds done" + (if (from.taskTitle.isNotBlank()) " · ${from.taskTitle}" else "")

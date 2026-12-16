@@ -146,7 +146,9 @@ private object Rx {
     val inHalfHour = r("\\bin\\s+half\\s+an?\\s+hour\\b")
     val inDuration = r("\\bin\\s+($DURATION)")
     val lengthFor = r("\\bfor\\s+(?:about\\s+|around\\s+|roughly\\s+|approximately\\s+|~\\s*)?(\\d{1,3}(?:\\.\\d)?)\\s*(minutes?|mins?|hours?|hrs?|h|m)\\b")
-    val lengthWords = r("\\bfor\\s+(?:about\\s+|around\\s+|roughly\\s+)?(half\\s+an?\\s+hour|an?\\s+hour|an?\\s+hour\\s+and\\s+a\\s+half)\\b")
+    val lengthWords = r("\\bfor\\s+(?:about\\s+|around\\s+|roughly\\s+)?(half\\s+an?\\s+hour|an?\\s+hour\\s+and\\s+a\\s+half|an?\\s+hour)\\b")
+    // "takes about an hour", "takes 45 min", "will take half an hour", "lasts 2 hours"
+    val lengthTakes = r("\\b(?:(?:it\\s+)?(?:will\\s+|should\\s+|would\\s+)?takes?|taking|lasts?)\\s+(?:about\\s+|around\\s+|roughly\\s+|approximately\\s+|~\\s*)?(?:(\\d{1,3}(?:\\.\\d)?)\\s*(minutes?|mins?|hours?|hrs?|h|m)|(half\\s+an?\\s+hour|an?\\s+hour\\s+and\\s+a\\s+half|an?\\s+hour|one\\s+hour|two\\s+hours|three\\s+hours))\\b")
     val durationLater = r("\\b($DURATION)(?:from\\s+now|later)\\b")
     val durPart = r(DURPART)
     val inDays = r("\\b(?:in|after)\\s+($NUMBER)(days?|weeks?|months?|years?)\\b")
@@ -572,6 +574,23 @@ class TaskParser(private val clock: () -> LocalDateTime = { LocalDateTime.now() 
             find(Rx.lengthFor, TokenKind.TIME) { m ->
                 val n = m.groupValues[1].toDoubleOrNull() ?: 0.0
                 val mins = (if (m.groupValues[2].lowercase(Locale.ROOT).startsWith("h")) n * 60 else n).toInt()
+                if (mins in 1..720) { lengthMin = mins; true } else false
+            }
+            if (lengthMin == null) find(Rx.lengthTakes, TokenKind.TIME) { m ->
+                val num = m.groupValues[1]
+                val mins = if (num.isNotEmpty()) {
+                    val n = num.toDoubleOrNull() ?: 0.0
+                    (if (m.groupValues[2].lowercase(Locale.ROOT).startsWith("h")) n * 60 else n).toInt()
+                } else {
+                    val w = m.groupValues[3].lowercase(Locale.ROOT)
+                    when {
+                        w.startsWith("half") -> 30
+                        w.endsWith("half") -> 90
+                        w.startsWith("two") -> 120
+                        w.startsWith("three") -> 180
+                        else -> 60
+                    }
+                }
                 if (mins in 1..720) { lengthMin = mins; true } else false
             }
             if (lengthMin == null) find(Rx.lengthWords, TokenKind.TIME) { m ->

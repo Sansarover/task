@@ -111,7 +111,7 @@ fun FocusInsights(
     Column(Modifier.fillMaxSize().background(C.Bg).statusBarsPadding().navigationBarsPadding()) {
         PageTopRow { IconTap(Glyph.BACK, "Back", onBack) }
         Column(
-            Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 22.dp),
+            Modifier.weight(1f).fillMaxWidth().fadeVerticalScroll().padding(horizontal = 22.dp),
             verticalArrangement = Arrangement.spacedBy(22.dp),
         ) {
             Text("Insights", color = C.Text, style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.ExtraBold)
@@ -201,14 +201,14 @@ fun FocusInsights(
                         Box(Modifier.size(8.dp).clip(CircleShape).background(if (s.tag.isNotBlank()) tagColor(s.tag) else if (s.completed || s.mode == 1) C.Accent else C.Faint))
                         Column(Modifier.weight(1f)) {
                             Text(
-                                s.taskTitle.ifBlank { s.tag.ifBlank { if (s.mode == 1) "Freestyle" else "Focus" } },
+                                s.taskTitle.ifBlank { s.tag.ifBlank { if (s.mode == 1) "Freestyle" else if (s.mode == 2) "Countdown" else "Focus" } },
                                 color = C.Text, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis,
                             )
                             val at = Instant.ofEpochMilli(s.startedAt).atZone(zone)
                             Text(
                                 DateTimeFormatter.ofPattern("EEE d MMM · h:mm a", Locale.getDefault()).format(at) +
                                     (if (s.tag.isNotBlank() && s.taskTitle.isNotBlank()) " · ${s.tag}" else "") +
-                                    (if (!s.completed && s.mode == 0) " · ended early" else ""),
+                                    (if (!s.completed && s.mode != 1) " · ended early" else ""),
                                 color = C.Faint, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis,
                             )
                         }

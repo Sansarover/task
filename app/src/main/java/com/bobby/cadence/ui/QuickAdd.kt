@@ -45,6 +45,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextRange
@@ -69,7 +71,11 @@ import kotlinx.coroutines.delay
 import java.time.LocalDate
 
 /** Colours the recognised phrases while you type, so you can see what the parser understood. */
-private class ParseHighlight(private val tokens: List<Token>) : VisualTransformation {
+private class ParseHighlight(
+    private val tokens: List<Token>,
+    /** extra coloured stretches: start, end, colour (the "#group" tag takes its group's colour) */
+    private val spans: List<Triple<Int, Int, androidx.compose.ui.graphics.Color>> = emptyList(),
+) : VisualTransformation {
     override fun filter(text: AnnotatedString): TransformedText {
         val b = AnnotatedString.Builder(text)
         for (t in tokens) {
@@ -82,6 +88,10 @@ private class ParseHighlight(private val tokens: List<Token>) : VisualTransforma
                 TokenKind.NOTE -> C.Faint
             }
             b.addStyle(SpanStyle(color = color, fontWeight = FontWeight.Medium), t.start, t.end)
+        }
+        for ((s0, e0, c) in spans) {
+            if (s0 < 0 || e0 > text.length || s0 >= e0) continue
+            b.addStyle(SpanStyle(color = c, fontWeight = FontWeight.SemiBold), s0, e0)
         }
         return TransformedText(b.toAnnotatedString(), OffsetMapping.Identity)
     }
@@ -167,6 +177,8 @@ fun QuickAddSheet(
     val hint = remember { ADD_HINTS.random() }
     var value by remember { mutableStateOf(TextFieldValue(initialText, TextRange(initialText.length))) }
     val focus = remember { FocusRequester() }
+    // task or event: the two round buttons next to Add switch it. Starts as the caller asked.
+    var eventMode by remember { mutableStateOf(asEvent) }
 
     // "#name" picks a project. The tag is blanked out (same length) so the parser's positions still line up.
     val tagged: Pair<String, com.bobby.cadence.data.Project?> = remember(value.text, projects) { extractProject(value.text, projects) }
@@ -176,6 +188,20 @@ fun QuickAddSheet(
     val parseText = if (slashAt >= 0) tagged.first.substring(0, slashAt) else tagged.first
     val literal = if (slashAt >= 0) tagged.first.substring(slashAt + 1) else ""
     val project = tagged.second ?: projects.firstOrNull { it.uuid == defaultProject && !it.archived }
+    // "#group": the tag takes its group's colour while you type, and typing "#" lists the groups to pick from
+    val tagHit = remember(value.text, projects) { findProjectTag(value.text, projects) }
+    val hashSpans = remember(tagHit, eventMode) {
+        if (eventMode || tagHit == null) emptyList<Triple<Int, Int, androidx.compose.ui.graphics.Color>>()
+        else listOf(Triple(tagHit.first.range.first, tagHit.first.range.last + 1, androidx.compose.ui.graphics.Color(tagHit.second.color)))
+    }
+    val hashQuery = remember(value.text) { Regex("(?<![\\p{L}\\p{N}])#([\\p{L}\\p{N}_-]*)$").find(value.text) }
+    val hashSuggestions = remember(hashQuery?.value, projects, eventMode) {
+        val q = hashQuery?.groupValues?.get(1)?.lowercase()?.replace(Regex("[^\\p{L}\\p{N}]"), "")
+        if (q == null || eventMode) emptyList<com.bobby.cadence.data.Project>()
+        else projects.filter { !it.archived }
+            .filter { pr -> pr.name.lowercase().replace(Regex("[^\\p{L}\\p{N}]"), "").let { n -> n.startsWith(q) && n != q } }
+            .take(6)
+    }
     val parsed: ParsedTask? = remember(parseText, defaultDate, noParse) {
         if (noParse) null else parser.parse(parseText, defaultDate)
     }
@@ -186,23 +212,23 @@ fun QuickAddSheet(
         )
         base.copy(title = LiteralText.join(base.title.replace(Regex("\\s{2,}"), " "), literal.replace(Regex("\\s{2,}"), " ")), projectUuid = project?.uuid)
     }
-    var toPhone by remember { mutableStateOf(phoneCalendarAvailable) }
+    var toPhone by remember { mutableStateOf(false) }
     // more than one task in the text: show them as a list to confirm
     var keepOne by remember { mutableStateOf(false) }
     var dropped by remember { mutableStateOf(setOf<Int>()) }
     // the list waits for a short pause in typing, so half-written sentences do not flicker in and out
     var settled by remember { mutableStateOf(value.text) }
     LaunchedEffect(value.text) { delay(350); settled = value.text }
-    val multiAll: List<Draft>? = remember(settled, projects, settings, defaultDate, defaultProject, asEvent, noParse, slashAt) {
-        if (asEvent || noParse || slashAt >= 0) null else multiDrafts(settled, parser, settings, projects, defaultDate, defaultProject)
+    val multiAll: List<Draft>? = remember(settled, projects, settings, defaultDate, defaultProject, eventMode, noParse, slashAt) {
+        if (eventMode || noParse || slashAt >= 0) null else multiDrafts(settled, parser, settings, projects, defaultDate, defaultProject)
     }
     val multi: List<Draft>? = if (keepOne) null else multiAll?.filterIndexed { i, _ -> i !in dropped }?.takeIf { it.isNotEmpty() }
     LaunchedEffect(multiAll?.size) { dropped = emptySet(); if (multiAll == null) keepOne = false }
     val canAdd = if (multi != null) true else draft.title.isNotBlank()
     // colours for the typed text: with several tasks in the box, every task's own date, time and so on is coloured
-    val hlTokens: List<Token> = remember(tagged, parsed, keepOne, asEvent, defaultDate, noParse) {
+    val hlTokens: List<Token> = remember(tagged, parsed, keepOne, eventMode, defaultDate, noParse) {
         if (noParse || parsed == null) emptyList()
-        else if (keepOne || asEvent) parsed.tokens
+        else if (keepOne || eventMode) parsed.tokens
         else {
             val whole = tagged.first
             val items = parser.splitMulti(whole)
@@ -222,7 +248,7 @@ fun QuickAddSheet(
         }
     }
     // an event with a start time and no length gets an hour; one with no time is an all-day event
-    val finalDraft: Draft = if (!asEvent) draft else draft.copy(
+    val finalDraft: Draft = if (!eventMode) draft else draft.copy(
         isEvent = true, projectUuid = null,
         durationMin = draft.durationMin ?: if (draft.time != null) 60 else null,
         date = draft.date ?: defaultDate ?: LocalDate.now(),
@@ -320,7 +346,7 @@ fun QuickAddSheet(
 
     fun submit() {
         // typed a moment ago and not settled yet: work it out again from the exact text
-        val m = if (noParse || slashAt >= 0) null else if (settled == value.text || keepOne || asEvent) multi
+        val m = if (noParse || slashAt >= 0) null else if (settled == value.text || keepOne || eventMode) multi
         else multiDrafts(value.text, parser, settings, projects, defaultDate, defaultProject)
         if (m != null) {
             if (onAddMany != null) onAddMany(m) else m.forEach { onAdd(it) }
@@ -341,7 +367,7 @@ fun QuickAddSheet(
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(if (asEvent) "New event" else "New task", color = C.Dim, style = MaterialTheme.typography.labelMedium)
+                Text(if (eventMode) "New event" else "New task", color = C.Dim, style = MaterialTheme.typography.labelMedium)
                 if (project != null) {
                     Text("\u25CF ${project.name}", color = androidx.compose.ui.graphics.Color(project.color), style = MaterialTheme.typography.labelMedium)
                 }
@@ -362,7 +388,7 @@ fun QuickAddSheet(
                         modifier = Modifier.fillMaxWidth().focusRequester(focus),
                         textStyle = MaterialTheme.typography.headlineSmall.copy(color = C.Text, fontWeight = FontWeight.Normal),
                         cursorBrush = SolidColor(C.Accent),
-                        visualTransformation = ParseHighlight(hlTokens),
+                        visualTransformation = ParseHighlight(hlTokens, hashSpans),
                         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done),
                         keyboardActions = KeyboardActions(onDone = { submit() }),
                         maxLines = 4,
@@ -383,6 +409,8 @@ fun QuickAddSheet(
             draft.date?.let { chips += Fmt.date(it, today) to C.Accent }
             draft.time?.let { chips += Fmt.time(it, is24) to C.Accent }
             draft.rule?.let { chips += "↻ " + it.describe() to C.Accent }
+            draft.durationMin?.let { chips += durText(it * 60) to C.Accent }
+            if (tagHit != null && !eventMode) chips += "# ${tagHit.second.name}" to androidx.compose.ui.graphics.Color(tagHit.second.color)
             if (draft.priority > 0) chips += priorityLabel(draft.priority) + " priority" to priorityColor(draft.priority)
             if (draft.date != null && parsed?.reminders != null) {
                 if (draft.reminders.isEmpty()) chips += "No reminder" to C.Dim
@@ -408,12 +436,13 @@ fun QuickAddSheet(
                 Text("Kept as typed after the /", color = C.Faint, style = MaterialTheme.typography.bodySmall)
             }
 
-            if (asEvent) {
+            if (eventMode) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Column(Modifier.weight(1f)) {
                         Text("Add to phone calendar", color = if (toPhone) C.Text else C.Dim, style = MaterialTheme.typography.bodyLarge)
                         Text(
-                            if (phoneCalendarAvailable) "It also shows up in your calendar app" else "Allow calendar access when you add it",
+                            if (!toPhone) "Off: the event stays inside Cadence"
+                            else if (phoneCalendarAvailable) "It also shows up in your calendar app" else "Allow calendar access when you add it",
                             color = C.Faint, style = MaterialTheme.typography.bodySmall,
                         )
                     }
@@ -421,8 +450,22 @@ fun QuickAddSheet(
                 }
             }
 
+            if (hashSuggestions.isNotEmpty()) {
+                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    hashSuggestions.forEach { pr ->
+                        Pill("# ${pr.name}", color = androidx.compose.ui.graphics.Color(pr.color), onClick = {
+                            val q = hashQuery
+                            if (q != null) {
+                                val tag = "#" + pr.name.replace(Regex("[^\\p{L}\\p{N}_-]"), "")
+                                val n = value.text.replaceRange(q.range, tag) + " "
+                                value = TextFieldValue(n, TextRange(n.length))
+                            }
+                        })
+                    }
+                }
+            }
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (asEvent) {
+                if (eventMode) {
                     Pill("1 hour", onClick = { append("for 1 hour") })
                     Pill("30 min", onClick = { append("for 30 min") })
                 }
@@ -439,6 +482,8 @@ fun QuickAddSheet(
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 if (multi == null) Pill("More options", onClick = { if (canAdd) onMore(finalDraft) else onMore(finalDraft.copy(title = "")) })
                 Spacer(Modifier.weight(1f))
+                ModeButton(Glyph.CHECK_CIRCLE, "Task", !eventMode) { eventMode = false }
+                ModeButton(Glyph.CALENDAR, "Event", eventMode) { eventMode = true }
                 Box(
                     Modifier
                         .height(48.dp)
@@ -450,7 +495,7 @@ fun QuickAddSheet(
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         Icon(Icons.Default.Add, null, tint = if (canAdd) C.AccentOn else C.Faint, modifier = Modifier.size(20.dp))
-                        Text(if (asEvent) "Add event" else if (multi != null) "Add ${multi.size} tasks" else "Add task", color = if (canAdd) C.AccentOn else C.Faint, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+                        Text(if (eventMode) "Add event" else if (multi != null) "Add ${multi.size} tasks" else "Add task", color = if (canAdd) C.AccentOn else C.Faint, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
                     }
                 }
             }
@@ -458,12 +503,29 @@ fun QuickAddSheet(
     }
 }
 
+/** Round button of the task / event pair next to Add. */
+@Composable
+private fun ModeButton(glyph: Glyph, label: String, on: Boolean, onClick: () -> Unit) {
+    Box(
+        Modifier.size(44.dp).clip(CircleShape).then(
+            if (on) Modifier.accentFill(CircleShape) else Modifier.background(C.SurfaceHi).border(1.dp, C.Stroke, CircleShape),
+        ).semantics { contentDescription = label }.tap { onClick() },
+        contentAlignment = Alignment.Center,
+    ) { GlyphIcon(glyph, if (on) C.AccentOn else C.Dim, size = 22.dp) }
+}
+
 /**
  * Finds a "#name" in [text] that matches a project (case and spaces ignored, archived projects skipped).
  * Returns the text with that tag blanked out by spaces of the same length, and the project.
  */
 fun extractProject(text: String, projects: List<com.bobby.cadence.data.Project>): Pair<String, com.bobby.cadence.data.Project?> {
-    if ('#' !in text || projects.isEmpty()) return text to null
+    val hit = findProjectTag(text, projects) ?: return text to null
+    return text.replaceRange(hit.first.range, " ".repeat(hit.first.value.length)) to hit.second
+}
+
+/** The first "#name" in [text] that matches a project, with that project. */
+fun findProjectTag(text: String, projects: List<com.bobby.cadence.data.Project>): Pair<MatchResult, com.bobby.cadence.data.Project>? {
+    if ('#' !in text || projects.isEmpty()) return null
     fun norm(s: String) = s.lowercase().replace(Regex("[^\\p{L}\\p{N}]"), "")
     val live = projects.filter { !it.archived }
     for (m in Regex("(?<![\\p{L}\\p{N}])#([\\p{L}\\p{N}_-]+)").findAll(text)) {
@@ -473,9 +535,9 @@ fun extractProject(text: String, projects: List<com.bobby.cadence.data.Project>)
         val hit = live.firstOrNull { norm(it.name) == key }
             ?: live.filter { norm(it.name).startsWith(key) }.singleOrNull()
             ?: live.filter { key.length >= 3 && norm(it.name).contains(key) }.singleOrNull()
-        if (hit != null) return text.replaceRange(m.range, " ".repeat(m.value.length)) to hit
+        if (hit != null) return m to hit
     }
-    return text to null
+    return null
 }
 
 /** Files a draft under the project named by a "#tag" still sitting in its title. */

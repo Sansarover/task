@@ -139,7 +139,7 @@ private fun HubPage(settings: AppSettings, perms: Perms, onClose: () -> Unit, mo
     Column(modifier.fillMaxSize().background(C.Bg).statusBarsPadding().navigationBarsPadding()) {
         PageTopRow("Settings")
         Column(
-            Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 12.dp).padding(bottom = 36.dp),
+            Modifier.weight(1f).fadeVerticalScroll().padding(horizontal = 12.dp).padding(bottom = 36.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             SGroup {

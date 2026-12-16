@@ -44,7 +44,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.bobby.cadence.CadenceApp
+import com.bobby.cadence.data.Task
 import com.bobby.cadence.ui.C
+import com.bobby.cadence.ui.ChoiceRow
 import com.bobby.cadence.ui.CadenceTheme
 import com.bobby.cadence.ui.Pill
 import com.bobby.cadence.ui.SGroup
@@ -85,6 +87,9 @@ class WidgetConfigActivity : ComponentActivity() {
             val settings by app.prefs.state.collectAsStateWithLifecycle()
             CadenceTheme(settings.font, settings.accent, settings.accentSeed, settings.customFontName, settings.theme, settings.themeFollowSystem) {
                 var style by remember { mutableStateOf(WidgetStyle.load(this@WidgetConfigActivity, wid)) }
+                // Focus widget: the task a tap on its play button starts a round on (0 = none)
+                var pickTask by remember { mutableStateOf(settings.widgetFocusTaskId) }
+                var pickTitle by remember { mutableStateOf(settings.widgetFocusTaskTitle) }
                 Box(Modifier.fillMaxSize().background(C.Bg)) {
                     Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
                         Text(
@@ -108,6 +113,27 @@ class WidgetConfigActivity : ComponentActivity() {
                                 row { Choice("Order", listOf("Smart", "Priority", "A to Z"), style.sort) { style = style.copy(sort = it) } }
                                 row { SwitchRow("Priority colours", "The tick circle takes the colour of the task's priority", style.priorityRings) { style = style.copy(priorityRings = it) } }
                                 row { SwitchRow("Add button", "The round + in the header", style.showAdd) { style = style.copy(showAdd = it) } }
+                            }
+                            if (isFocus) {
+                                val tasks by app.repo.tasks.collectAsStateWithLifecycle(initialValue = emptyList<Task>())
+                                val open = tasks.filter { !it.completed && !it.isEvent }
+                                    .sortedWith(compareBy<Task> { it.dueDate ?: Long.MAX_VALUE }.thenBy { it.dueTime ?: 0 }).take(60)
+                                val options = ArrayList<Pair<Long, String>>()
+                                options += 0L to "None"
+                                // a task that was finished or deleted since stays listed until you pick another
+                                if (pickTask != 0L && open.none { it.id == pickTask }) options += pickTask to (pickTitle.ifBlank { "Chosen task" }.take(40) + " (not open)")
+                                open.forEach { options += it.id to it.title.take(40) }
+                                SGroup(
+                                    title = "Task",
+                                    footer = "The play button on the widget starts a round on this task. None starts one without a task. This applies to your Focus widgets.",
+                                ) {
+                                    row {
+                                        ChoiceRow("Start on", null, options, pickTask) { v ->
+                                            pickTask = v
+                                            pickTitle = open.firstOrNull { it.id == v }?.title ?: ""
+                                        }
+                                    }
+                                }
                             }
                             SGroup(title = "Background") {
                                 row {
@@ -145,6 +171,7 @@ class WidgetConfigActivity : ComponentActivity() {
                             Box(
                                 Modifier.fillMaxWidth().height(52.dp).clip(RoundedCornerShape(26.dp)).background(C.Accent).tap {
                                     WidgetStyle.save(this@WidgetConfigActivity, wid, style)
+                                    if (isFocus) app.prefs.update { it.copy(widgetFocusTaskId = pickTask, widgetFocusTaskTitle = pickTitle) }
                                     // draw the widget first and only then report back, so the home screen cannot show an older picture over it
                                     lifecycleScope.launch {
                                         withContext(Dispatchers.IO) { try { QuickWidgetProvider.refreshNow(applicationContext) } catch (e: Exception) { } }

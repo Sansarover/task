@@ -164,7 +164,7 @@ fun FocusScreen(
     LaunchedEffect(state) {
         while (true) {
             now = System.currentTimeMillis()
-            if (state.active && state.mode == 0 && state.running && state.remaining(now) <= 0L) {
+            if (state.active && state.timed && state.running && state.remaining(now) <= 0L) {
                 onPhaseEnd()
                 delay(1000)
             }
@@ -194,7 +194,7 @@ fun FocusScreen(
         2 -> BREAK_TEAL
         else -> C.Accent
     }
-    val idleMinutes = if (mode == 0) (linked?.durationMin ?: settings.focusMinFor(tag)) else 0
+    val idleMinutes = when (mode) { 0 -> linked?.durationMin ?: settings.focusMinFor(tag); 2 -> settings.countdownMin; else -> 0 }
     val doneToday = todaySeconds(sessions, today) +
         (if (state.active && state.phase == 0) (state.elapsed(now) / 1000L).toInt() else 0)
 
@@ -246,7 +246,7 @@ fun FocusScreen(
 
             Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = androidx.compose.ui.BiasAlignment(0f, calmT - 1f)) {
             Column(
-                Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 22.dp),
+                Modifier.fillMaxWidth().fadeVerticalScroll().padding(horizontal = 22.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 // mode switch, only while nothing is running
@@ -255,13 +255,13 @@ fun FocusScreen(
                         Modifier.padding(top = 18.dp).clip(CircleShape).border(1.dp, C.Stroke, CircleShape).padding(4.dp),
                         horizontalArrangement = Arrangement.spacedBy(4.dp),
                     ) {
-                        listOf(0 to "Pomodoro", 1 to "Open timer").forEach { (m, label) ->
+                        listOf(0 to "Pomodoro", 2 to "Countdown", 1 to "Open timer").forEach { (m, label) ->
                             val on = mode == m
                             Box(
                                 Modifier.height(40.dp).clip(CircleShape)
                                     .background(if (on) C.AccentCard else Color.Transparent)
                                     .border(1.5.dp, if (on) C.Accent.copy(alpha = 0.55f) else Color.Transparent, CircleShape)
-                                    .tap { onSettings { it.copy(focusMode = m) } }.padding(horizontal = 22.dp),
+                                    .tap { onSettings { it.copy(focusMode = m) } }.padding(horizontal = 16.dp),
                                 contentAlignment = Alignment.Center,
                             ) {
                                 Text(label, color = if (on) C.Accent else C.Dim, style = MaterialTheme.typography.titleSmall, fontWeight = if (on) FontWeight.Bold else FontWeight.Medium)
@@ -278,7 +278,7 @@ fun FocusScreen(
                     transitionSpec = { fadeIn(tween(220)) togetherWith fadeOut(tween(140)) },
                     label = "timer-mode",
                 ) { m ->
-                    if (m == 0) {
+                    if (m == 0 || m == 2) {
                         val total = if (state.active) state.plannedMs else idleMinutes * 60_000L
                         val progress = if (state.active && total > 0) (state.elapsed(now).toFloat() / total).coerceIn(0f, 1f) else 0f
                         val pomoCenter: @Composable () -> Unit = {
@@ -291,15 +291,15 @@ fun FocusScreen(
                                 )
                                 Text(
                                     when {
-                                        !state.active -> "READY"
-                                        state.phase == 0 -> "FOCUS"
+                                        !state.active -> if (m == 2) "COUNTDOWN" else "READY"
+                                        state.phase == 0 -> if (m == 2) "COUNTDOWN" else "FOCUS"
                                         state.phase == 1 -> "SHORT BREAK"
                                         else -> "LONG BREAK"
                                     } + if (state.active && !state.running && !state.waiting) " · PAUSED" else "",
                                     color = ink.copy(alpha = 0.85f), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold,
                                     modifier = Modifier.padding(top = 4.dp),
                                 )
-                                val dots = settings.cyclesUntilLong.coerceIn(1, 8)
+                                val dots = if (m == 0) settings.cyclesUntilLong.coerceIn(1, 8) else 0
                                 Row(Modifier.padding(top = 14.dp), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                                     for (i in 0 until dots) {
                                         val filled = state.active && i < state.cycle
@@ -375,7 +375,15 @@ fun FocusScreen(
                         NavRow("Task", value = linked?.let { it.title + (it.durationMin?.let { m -> " \u00B7 ${durText(m * 60)}" } ?: "") } ?: "None") { showPicker = true }
                         if (linked != null) { Div(); ActionRow("Unlink task", color = C.Dim) { linked = null } }
                         Div()
-                        NavRow(
+                        if (mode == 2) {
+                            val presets = listOf(15, 25, 30, 45, 60, 90, 120)
+                            val shown = (presets + settings.countdownMin).distinct().sorted()
+                            ChoiceRow(
+                                "Length", null,
+                                shown.map { it to durText(it * 60) } + (-1 to "Custom\u2026"),
+                                settings.countdownMin,
+                            ) { v -> if (v == -1) showTune = true else onSettings { it.copy(countdownMin = v) } }
+                        } else NavRow(
                             "Timer",
                             value = if (mode == 0) "${settings.focusMinFor(tag)} \u00B7 ${settings.shortBreakMin} \u00B7 ${settings.longBreakMin} min" else "Open",
                         ) { showTune = true }
@@ -580,7 +588,8 @@ private fun FocusSettingsSheet(settings: AppSettings, onChange: ((AppSettings) -
             verticalArrangement = Arrangement.spacedBy(18.dp),
         ) {
             val open = settings.focusMode == 1
-            Text(if (open) "Open timer settings" else "Pomodoro settings", color = C.Text, style = MaterialTheme.typography.titleLarge)
+            val count = settings.focusMode == 2
+            Text(if (open) "Open timer settings" else if (count) "Countdown settings" else "Pomodoro settings", color = C.Text, style = MaterialTheme.typography.titleLarge)
 
             val ctx = LocalContext.current
             val scope = rememberCoroutineScope()
@@ -632,6 +641,26 @@ private fun FocusSettingsSheet(settings: AppSettings, onChange: ((AppSettings) -
                     SwitchRow("Keep screen on while running", settings.keepScreenOn) { v -> onChange { it.copy(keepScreenOn = v) } }
                     SwitchRow("Full screen while running", settings.focusFullscreen) { v -> onChange { it.copy(focusFullscreen = v) } }
                 }
+            } else if (count) {
+                Card2 {
+                    StepRow(
+                        "Length", durText(settings.countdownMin * 60),
+                        { onChange { it.copy(countdownMin = (it.countdownMin - 5).coerceAtLeast(1)) } },
+                        { onChange { it.copy(countdownMin = (it.countdownMin + 5).coerceAtMost(720)) } },
+                        edit = { v -> onChange { it.copy(countdownMin = v) } }, editValue = settings.countdownMin, min = 1, max = 720,
+                    )
+                    StepRow(
+                        "Daily goal", if (settings.dailyGoalMin == 0) "Off" else durText(settings.dailyGoalMin * 60),
+                        { onChange { it.copy(dailyGoalMin = (it.dailyGoalMin - 15).coerceAtLeast(0)) } },
+                        { onChange { it.copy(dailyGoalMin = (it.dailyGoalMin + 15).coerceAtMost(720)) } },
+                        edit = { v -> onChange { it.copy(dailyGoalMin = v) } }, editValue = settings.dailyGoalMin, min = 0, max = 720,
+                    )
+                }
+                Text("One block of the length you pick, with no breaks. When it reaches zero it is saved to your focus history and you get the round-end sound.", color = C.Faint, style = MaterialTheme.typography.bodySmall)
+                Card2 {
+                    SwitchRow("Keep screen on while running", settings.keepScreenOn) { v -> onChange { it.copy(keepScreenOn = v) } }
+                    SwitchRow("Full screen while running", settings.focusFullscreen) { v -> onChange { it.copy(focusFullscreen = v) } }
+                }
             } else {
                 val presets = listOf(Triple(25, 5, 15), Triple(50, 10, 30), Triple(90, 20, 30), Triple(15, 3, 10))
                 val cur = presets.indexOfFirst { it.first == settings.focusMin && it.second == settings.shortBreakMin }
@@ -677,7 +706,7 @@ private fun FocusSettingsSheet(settings: AppSettings, onChange: ((AppSettings) -
                             Box(Modifier.size(22.dp).clip(CircleShape).background(Color(TagColors.argb(settings.tagColor(t)))))
                             Text(t, color = C.Text, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
-                        if (!open) {
+                        if (!open && !count) {
                             val own = settings.tagMin(t)
                             Text(
                                 if (own != null) durText(own * 60) else "default",
@@ -695,7 +724,7 @@ private fun FocusSettingsSheet(settings: AppSettings, onChange: ((AppSettings) -
             }
             Text(
                 "Tap a tag to change its colour. The colour shows in the Focus widget's chart. " +
-                    (if (!open) "Tap a tag's time to give it its own focus length, like Work 2h or Reading 45m; 0 goes back to the default. " else "") +
+                    (if (!open && !count) "Tap a tag's time to give it its own focus length, like Work 2h or Reading 45m; 0 goes back to the default. " else "") +
                     "Sessions already logged keep their tag.",
                 color = C.Faint, style = MaterialTheme.typography.bodySmall,
             )

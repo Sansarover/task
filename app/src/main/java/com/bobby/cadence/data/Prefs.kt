@@ -64,7 +64,13 @@ data class AppSettings(
     val dailyGoalMin: Int = 120,
     val focusTags: List<String> = listOf("Study", "Work", "Reading", "Code"),
     val lastTag: String = "",
+    /** 0 pomodoro, 1 open timer, 2 countdown */
     val focusMode: Int = 0,
+    /** length of a countdown in minutes */
+    val countdownMin: Int = 30,
+    /** the task the Focus widget starts a round on (0 = none); belongs to this phone, not part of backups */
+    val widgetFocusTaskId: Long = 0L,
+    val widgetFocusTaskTitle: String = "",
     val keepScreenOn: Boolean = true,
     /** freestyle: optional target in minutes, 0 = none */
     val freestyleGoalMin: Int = 0,
@@ -222,6 +228,9 @@ class Prefs(ctx: Context) {
             focusTags = if (sp.contains("focusTags")) (sp.getString("focusTags", "") ?: "").split("|").filter { it.isNotBlank() } else d.focusTags,
             lastTag = sp.getString("lastTag", "") ?: "",
             focusMode = sp.getInt("focusMode", d.focusMode),
+            countdownMin = sp.getInt("countdownMin", d.countdownMin),
+            widgetFocusTaskId = sp.getLong("widgetFocusTaskId", 0L),
+            widgetFocusTaskTitle = sp.getString("widgetFocusTaskTitle", "") ?: "",
             keepScreenOn = sp.getBoolean("keepScreenOn", d.keepScreenOn),
             freestyleGoalMin = sp.getInt("freestyleGoalMin", d.freestyleGoalMin),
             onboarded = sp.getBoolean("onboarded", d.onboarded),
@@ -312,6 +321,9 @@ class Prefs(ctx: Context) {
             .putString("focusTags", n.focusTags.joinToString("|"))
             .putString("lastTag", n.lastTag)
             .putInt("focusMode", n.focusMode)
+            .putInt("countdownMin", n.countdownMin)
+            .putLong("widgetFocusTaskId", n.widgetFocusTaskId)
+            .putString("widgetFocusTaskTitle", n.widgetFocusTaskTitle)
             .putBoolean("keepScreenOn", n.keepScreenOn)
             .putInt("freestyleGoalMin", n.freestyleGoalMin)
             .putBoolean("onboarded", n.onboarded)

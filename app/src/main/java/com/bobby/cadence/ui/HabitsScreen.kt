@@ -160,7 +160,7 @@ private fun HabitList(
     val due = habits.filter { HabitLogic.dueToday(it, byHabit[it.id] ?: emptyMap(), today, mondayFirst) }
     val done = due.count { HabitLogic.doneOn(it, byHabit[it.id] ?: emptyMap(), today) }
     Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = PageSide),
+        Modifier.fillMaxSize().fadeVerticalScroll().padding(horizontal = PageSide),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         // today at a glance
@@ -407,7 +407,7 @@ private fun HabitDetail(
         IconTap(Glyph.TUNE, "Edit habit", onEdit)
     }
     Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = PageSide),
+        Modifier.fillMaxSize().fadeVerticalScroll().padding(horizontal = PageSide),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Text(

@@ -142,4 +142,14 @@ class TaskParserTest {
         assertEquals(0, parser.splitMulti("Gym every monday and friday at 6pm").size)
         assertEquals(0, parser.splitMulti("Meet the team at 5pm and 6pm").size)
     }
+
+    @Test
+    fun takesSetsTheLength() {
+        assertEquals(60, parser.parse("Write report takes about an hour").durationMin)
+        assertEquals(45, parser.parse("Call vendor takes 45 min tomorrow 5pm").durationMin)
+        assertEquals(30, parser.parse("Tidy desk will take half an hour").durationMin)
+        assertEquals(90, parser.parse("Plan trip takes an hour and a half").durationMin)
+        assertEquals(90, parser.parse("Plan trip for an hour and a half").durationMin)
+        assertNull(parser.parse("Take out the trash").durationMin)
+    }
 }
