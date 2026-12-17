@@ -164,6 +164,26 @@ interface TaskDao {
 
     @Query("DELETE FROM tasks WHERE completed = 1")
     suspend fun deleteAllCompleted(): Int
+
+    /**
+     * Turns an open task into a done one and says whether THIS call did it (1) or someone else already had (0).
+     * The row decides, not the copy of the task a screen, a widget or a notification holds, so two taps at once
+     * finish the task once and make one follow-up.
+     */
+    @Query("UPDATE tasks SET completed = 1, completedAt = :at, snoozedUntil = NULL WHERE id = :id AND completed = 0")
+    suspend fun markCompleted(id: Long, at: Long): Int
+
+    /** The opposite: 1 when this call reopened a finished task, 0 when it was not finished. */
+    @Query("UPDATE tasks SET completed = 0, completedAt = NULL WHERE id = :id AND completed = 1")
+    suspend fun markReopened(id: Long): Int
+
+    /** A snooze is only ever put on a task that is still open. 1 = done, 0 = the task is finished or gone. */
+    @Query("UPDATE tasks SET snoozedUntil = :until WHERE id = :id AND completed = 0")
+    suspend fun setSnoozeIfOpen(id: Long, until: Long): Int
+
+    /** Open rows for one occurrence of a series (more than one means a duplicate). */
+    @Query("SELECT * FROM tasks WHERE seriesId = :series AND occurrence = :occurrence AND completed = 0")
+    suspend fun openOccurrence(series: Long, occurrence: Int): List<Task>
 }
 
 @Database(

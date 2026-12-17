@@ -3,6 +3,7 @@ package com.bobby.cadence.data
 import android.content.Context
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import androidx.room.withTransaction
 import com.bobby.cadence.alarm.Notifier
 import com.bobby.cadence.alarm.ReminderScheduler
 import kotlinx.coroutines.flow.Flow
@@ -19,6 +20,14 @@ class TaskRepository(
 ) {
     /** set by the app: habits travel in backups and get their reminders back after a reboot */
     var habitRepo: HabitRepository? = null
+
+    /** set by the app: lets several database steps succeed or fail together */
+    var database: AppDatabase? = null
+
+    private suspend fun <R> atomically(block: suspend () -> R): R {
+        val db = database ?: return block()
+        return db.withTransaction { block() }
+    }
 
     val tasks: Flow<List<Task>> = dao.observeAll()
     val projects: Flow<List<Project>> = projectDao.observeAll()
@@ -163,43 +172,55 @@ class TaskRepository(
     /**
      * Completes a task. Repeating tasks get their next occurrence created automatically.
      * Returns the id of the new occurrence, if any.
+     *
+     * Safe to call twice, or from two places at once (screen, widget, notification button, alert card): the stored row
+     * decides who finishes the task, so only the first call changes anything and makes a follow-up; the others return null.
+     * The finished row and its follow-up are written in one transaction; alarms, notifications and widgets follow after it.
      */
     suspend fun complete(t: Task, today: LocalDate = LocalDate.now(), source: String = "app"): Long? {
+        var next: Task? = null
+        val won = atomically {
+            if (dao.markCompleted(t.id, System.currentTimeMillis()) == 0) false
+            else {
+                // continue from the stored row, not from a possibly out-of-date copy
+                next = completeNext(dao.get(t.id) ?: t, today)
+                true
+            }
+        }
+        if (!won) return null
         ActivityLog.add(ctx, "Done (" + source + "): " + t.title + (t.date?.let { ", due $it" } ?: ""))
-        val done = t.copy(completed = true, completedAt = System.currentTimeMillis(), snoozedUntil = null)
-        dao.update(done)
         scheduler.cancel(t.id)
         Notifier.dismiss(ctx, t.id)
         try {
-            return completeNext(t, today)
+            next?.let { scheduler.schedule(it) }
         } finally {
             pokeWidgets()
         }
+        return next?.id
     }
 
-    private suspend fun completeNext(t: Task, today: LocalDate): Long? {
+    /** Inserts the next occurrence of a finished repeating task (once per series and occurrence) and returns it. */
+    private suspend fun completeNext(t: Task, today: LocalDate): Task? {
         val rule = t.rule
         val due = t.date
-        if (rule != null && due != null) {
-            val next = RecurrenceCalc.next(due, today, today, rule, t.occurrence)
-            if (next != null) {
-                val clone = t.copy(
-                    id = 0,
-                    uuid = "",
-                    updatedAt = 0L,
-                    completed = false,
-                    completedAt = null,
-                    dueDate = next.toEpochDay(),
-                    occurrence = t.occurrence + 1,
-                    snoozedUntil = null,
-                    createdAt = System.currentTimeMillis(),
-                )
-                val newId = dao.insert(clone)
-                scheduler.schedule(clone.copy(id = newId))
-                return newId
-            }
-        }
-        return null
+        if (rule == null || due == null) return null
+        val next = RecurrenceCalc.next(due, today, today, rule, t.occurrence) ?: return null
+        val series = if (t.seriesId == 0L) t.id else t.seriesId
+        // never a second open row for the same occurrence
+        dao.openOccurrence(series, t.occurrence + 1).firstOrNull()?.let { return null }
+        val clone = t.copy(
+            id = 0,
+            uuid = "",
+            updatedAt = 0L,
+            completed = false,
+            completedAt = null,
+            dueDate = next.toEpochDay(),
+            occurrence = t.occurrence + 1,
+            seriesId = series,
+            snoozedUntil = null,
+            createdAt = System.currentTimeMillis(),
+        )
+        return clone.copy(id = dao.insert(clone))
     }
 
     suspend fun completeById(id: Long, source: String = "notification") {
@@ -208,21 +229,25 @@ class TaskRepository(
         if (!t.completed) complete(t, source = source)
     }
 
-    /** Reopens a completed task and removes the follow-up occurrence it created, if still untouched. */
+    /** Reopens a completed task and removes the follow-up occurrence it created, if still open. Does nothing for a task that is not finished. */
     suspend fun uncomplete(t: Task) {
-        ActivityLog.add(ctx, "Reopened: " + t.title + (t.date?.let { ", due $it" } ?: ""))
-        if (t.recurrence != null && t.seriesId != 0L) {
-            val followUp = dao.getAll().firstOrNull {
-                it.seriesId == t.seriesId && it.occurrence == t.occurrence + 1 && !it.completed
-            }
-            if (followUp != null) {
-                dao.delete(followUp.id)
-                scheduler.cancel(followUp.id)
+        var reopened: Task? = null
+        var removed: List<Task> = emptyList()
+        atomically {
+            if (dao.markReopened(t.id) > 0) {
+                val stored = dao.get(t.id) ?: t
+                if (stored.recurrence != null) {
+                    val series = if (stored.seriesId == 0L) stored.id else stored.seriesId
+                    removed = dao.openOccurrence(series, stored.occurrence + 1)
+                    for (f in removed) dao.delete(f.id)
+                }
+                reopened = stored
             }
         }
-        val reopened = t.copy(completed = false, completedAt = null)
-        dao.update(reopened)
-        scheduler.schedule(reopened)
+        val back = reopened ?: return
+        ActivityLog.add(ctx, "Reopened: " + t.title + (t.date?.let { ", due $it" } ?: ""))
+        for (f in removed) scheduler.cancel(f.id)
+        scheduler.schedule(back)
         pokeWidgets()
     }
 
@@ -266,14 +291,16 @@ class TaskRepository(
 
     suspend fun snooze(id: Long, minutes: Int) = snoozeUntil(id, System.currentTimeMillis() + minutes * 60_000L)
 
-    /** Returns the task as it was before, so the snooze can be undone. */
+    /**
+     * Returns the task as it was before, so the snooze can be undone. A task that is finished (or gone) is never snoozed:
+     * returns null and leaves it alone.
+     */
     suspend fun snoozeUntil(id: Long, millis: Long): Task? {
         val t = dao.get(id) ?: return null
         com.bobby.cadence.alarm.PendingCards.remove(ctx, id)
-        val updated = t.copy(snoozedUntil = millis)
-        dao.update(updated)
-        scheduler.schedule(updated)
         Notifier.dismiss(ctx, id)
+        if (dao.setSnoozeIfOpen(id, millis) == 0) return null
+        dao.get(id)?.let { scheduler.schedule(it) }
         return t
     }
 

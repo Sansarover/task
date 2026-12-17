@@ -60,6 +60,10 @@ android {
         abortOnError = false
         checkReleaseBuilds = false
     }
+    testOptions {
+        // Robolectric needs the merged resources to start a fake Android in the unit tests
+        unitTests.isIncludeAndroidResources = true
+    }
     packaging {
         resources.excludes += "/META-INF/{AL2.0,LGPL2.1}"
     }
@@ -88,4 +92,7 @@ dependencies {
     testImplementation("junit:junit:4.13.2")
     // the JVM has no org.json; Android supplies it at runtime
     testImplementation("org.json:json:20240303")
+    // a fake Android on the JVM, so the repository can be tested against a real (in-memory) Room database
+    testImplementation("org.robolectric:robolectric:4.14.1")
+    testImplementation("androidx.test:core:1.6.1")
 }

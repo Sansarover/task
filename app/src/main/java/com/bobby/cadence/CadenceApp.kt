@@ -62,6 +62,7 @@ class CadenceApp : Application() {
         repo = TaskRepository(this, db.taskDao(), scheduler, prefs, db.focusDao(), db.projectDao(), db.subtaskDao())
         habits = com.bobby.cadence.data.HabitRepository(this, db.habitDao())
         repo.habitRepo = habits
+        repo.database = db
         focus = com.bobby.cadence.alarm.FocusEngine(this, db.focusDao(), prefs)
         Notifier.ensureChannel(this)
         com.bobby.cadence.alarm.UnlockReceiver.register(this)
