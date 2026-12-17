@@ -643,10 +643,16 @@ private fun HabitSheet(
 
             HabitSwitchRow("Remind me", h.reminderMin >= 0) { on -> h = h.copy(reminderMin = if (on) (if (h.reminderMin >= 0) h.reminderMin else 20 * 60) else -1) }
             if (h.reminderMin >= 0) {
-                Box(Modifier.clip(CircleShape).background(C.SurfaceHi).tap { pickTime = true }.padding(horizontal = 18.dp, vertical = 10.dp)) {
-                    Text(timeText(h.reminderMin, is24), color = C.Accent, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                HabitLabel(if (h.everyMin > 0) "First reminder at" else "Reminder at") {
+                    Box(Modifier.clip(CircleShape).background(C.SurfaceHi).tap { pickTime = true }.padding(horizontal = 18.dp, vertical = 10.dp)) {
+                        Text(timeText(h.reminderMin, is24), color = C.Accent, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                    }
                 }
-                HabitSwitchRow("Repeat through the day", h.everyMin > 0) { on -> h = h.copy(everyMin = if (on) 120 else 0) }
+                HabitSwitchRow("Repeat through the day", h.everyMin > 0) { on ->
+                    // from a late first reminder there would be hardly any rings; start in the morning instead
+                    val wide = maxOf(h.untilMin, h.reminderMin) - h.reminderMin >= 4 * 60
+                    h = h.copy(everyMin = if (on) 120 else 0, reminderMin = if (on && !wide) 9 * 60 else h.reminderMin, untilMin = if (on && !wide) 21 * 60 else h.untilMin)
+                }
                 if (h.everyMin > 0) {
                     HabitLabel("Every") {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -656,11 +662,22 @@ private fun HabitSheet(
                             }
                         }
                     }
-                    Text(
-                        "Rings from ${timeText(h.reminderMin, is24)} until ${timeText(maxOf(h.untilMin, h.reminderMin), is24)}, and stops for the day once the habit is done.",
-                        color = C.Faint, style = MaterialTheme.typography.bodySmall,
-                    )
                 }
+                // spell out exactly when it rings, so there is no guessing
+                val times = HabitLogic.reminderTimes(h)
+                val shown = if (times.size <= 7) times.joinToString(", ") { timeText(it, is24) }
+                else times.take(5).joinToString(", ") { timeText(it, is24) } + " \u2026 " + timeText(times.last(), is24)
+                val next = HabitLogic.nextReminder(h, System.currentTimeMillis())?.let {
+                    val at = java.time.Instant.ofEpochMilli(it).atZone(java.time.ZoneId.systemDefault())
+                    val t = timeText(at.hour * 60 + at.minute, is24)
+                    if (at.toLocalDate() == LocalDate.now()) "today at $t" else if (at.toLocalDate() == LocalDate.now().plusDays(1)) "tomorrow at $t" else at.format(DateTimeFormatter.ofPattern("EEE")) + " at $t"
+                }
+                Text(
+                    "Rings at $shown." +
+                        (if (next != null) " Next: $next." else "") +
+                        (if (h.everyMin > 0) " It stops for the day once the habit is done." else ""),
+                    color = C.Faint, style = MaterialTheme.typography.bodySmall,
+                )
             }
             HabitSwitchRow("Show on Tasks page", h.showOnTasks) { h = h.copy(showOnTasks = it) }
 

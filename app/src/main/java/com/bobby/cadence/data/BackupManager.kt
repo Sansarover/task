@@ -190,7 +190,7 @@ object BackupManager {
 
     private fun settingsToJson(s: AppSettings) = JSONObject().apply {
         put("defaultTimeMin", s.defaultTimeMin)
-        put("defaultReminder", s.defaultReminder)
+        put("defaultReminders", JSONArray(s.defaultReminders))
         put("snoozeMin", s.snoozeMin)
         put("weekStartMonday", s.weekStartMonday)
         put("keepCompletedDays", s.keepCompletedDays)
@@ -229,6 +229,7 @@ object BackupManager {
         put("lastTag", s.lastTag)
         put("focusMode", s.focusMode)
         put("countdownMin", s.countdownMin)
+        put("tagCountdown", s.tagCountdown)
         put("keepScreenOn", s.keepScreenOn)
         put("freestyleGoalMin", s.freestyleGoalMin)
         put("userName", s.userName)
@@ -252,7 +253,9 @@ object BackupManager {
             o.optJSONArray(key)?.let { a -> (0 until a.length()).map { a.getString(it) } } ?: fallback
         return cur.copy(
             defaultTimeMin = o.optInt("defaultTimeMin", cur.defaultTimeMin).coerceIn(0, 1439),
-            defaultReminder = o.optInt("defaultReminder", cur.defaultReminder),
+            defaultReminders = if (o.has("defaultReminders")) ints("defaultReminders", cur.defaultReminders).filter { it >= 0 }.distinct().sortedDescending()
+            else if (o.has("defaultReminder")) o.optInt("defaultReminder", 0).let { if (it >= 0) listOf(it) else emptyList() }
+            else cur.defaultReminders,
             snoozeMin = o.optInt("snoozeMin", cur.snoozeMin).coerceAtLeast(1),
             weekStartMonday = o.optBoolean("weekStartMonday", cur.weekStartMonday),
             keepCompletedDays = o.optInt("keepCompletedDays", cur.keepCompletedDays).coerceAtLeast(0),
@@ -291,6 +294,7 @@ object BackupManager {
             lastTag = o.optString("lastTag", cur.lastTag),
             focusMode = o.optInt("focusMode", cur.focusMode).coerceIn(0, 2),
             countdownMin = o.optInt("countdownMin", cur.countdownMin).coerceIn(1, 720),
+            tagCountdown = o.optString("tagCountdown", cur.tagCountdown),
             keepScreenOn = o.optBoolean("keepScreenOn", cur.keepScreenOn),
             freestyleGoalMin = o.optInt("freestyleGoalMin", cur.freestyleGoalMin).coerceAtLeast(0),
             userName = o.optString("userName", cur.userName),

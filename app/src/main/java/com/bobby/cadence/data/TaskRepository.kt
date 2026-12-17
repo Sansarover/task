@@ -387,7 +387,7 @@ class TaskRepository(
     suspend fun addFromJson(text: String): JsonImport.Result {
         // a Cadence backup is restored with "Import from a file", which replaces everything; this is not that
         if (BackupManager.parse(text) !is BackupManager.Parsed.Invalid) return JsonImport.Result(JsonImport.Result.BACKUP)
-        val plan = JsonImport.parse(text, prefs.state.value.defaultReminder) ?: return JsonImport.Result(JsonImport.Result.INVALID)
+        val plan = JsonImport.parse(text, prefs.state.value.defaultReminders.firstOrNull() ?: -1) ?: return JsonImport.Result(JsonImport.Result.INVALID)
         if (plan.items.isEmpty()) return JsonImport.Result(JsonImport.Result.EMPTY, problems = plan.problems)
 
         val byName = HashMap<String, String>()

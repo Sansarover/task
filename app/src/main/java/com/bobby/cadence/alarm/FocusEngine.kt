@@ -107,7 +107,7 @@ class FocusEngine(private val ctx: Context, private val dao: FocusDao, private v
         val now = System.currentTimeMillis()
         val planned = when (mode) {
             0 -> (minutes ?: st.focusMinFor(tag)) * 60_000L
-            2 -> (minutes ?: st.countdownMin) * 60_000L
+            2 -> (minutes ?: st.countdownFor(tag)) * 60_000L
             else -> 0L
         }
         set(
@@ -124,8 +124,9 @@ class FocusEngine(private val ctx: Context, private val dao: FocusDao, private v
     fun quickStart(useWidgetTask: Boolean = false) {
         if (flow.value.active) { toggle(); return }
         val st = prefs.state.value
-        if (useWidgetTask && st.widgetFocusTaskId != 0L) start(st.focusMode, st.lastTag, st.widgetFocusTaskId, st.widgetFocusTaskTitle)
-        else start(st.focusMode, st.lastTag, 0L, "")
+        val tag = if (useWidgetTask && st.widgetFocusTag.isNotBlank()) st.widgetFocusTag else st.lastTag
+        if (useWidgetTask && st.widgetFocusTaskId != 0L) start(st.focusMode, tag, st.widgetFocusTaskId, st.widgetFocusTaskTitle)
+        else start(st.focusMode, tag, 0L, "")
     }
 
     @Synchronized

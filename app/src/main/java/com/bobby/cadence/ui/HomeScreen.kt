@@ -755,7 +755,7 @@ fun HomeScreen(vm: MainViewModel, command: LaunchCommand?) {
             projects = projects.filter { !it.archived || it.uuid == ed.projectUuid },
             storedSubtasks = allSubtasks.filter { it.parentUuid == ed.base?.uuid },
             onNewProject = { projectSheet = ProjectSheetState(null) },
-            defaultReminder = settings.defaultReminder,
+            defaultReminders = settings.defaultReminders,
             onDismiss = { editor = null },
             onSave = { d -> saveDraft(d); editor = null },
             calendarGranted = calGranted,

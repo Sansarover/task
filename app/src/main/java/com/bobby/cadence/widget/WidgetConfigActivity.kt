@@ -90,6 +90,7 @@ class WidgetConfigActivity : ComponentActivity() {
                 // Focus widget: the task a tap on its play button starts a round on (0 = none)
                 var pickTask by remember { mutableStateOf(settings.widgetFocusTaskId) }
                 var pickTitle by remember { mutableStateOf(settings.widgetFocusTaskTitle) }
+                var pickTag by remember { mutableStateOf(settings.widgetFocusTag) }
                 Box(Modifier.fillMaxSize().background(C.Bg)) {
                     Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
                         Text(
@@ -123,12 +124,17 @@ class WidgetConfigActivity : ComponentActivity() {
                                 // a task that was finished or deleted since stays listed until you pick another
                                 if (pickTask != 0L && open.none { it.id == pickTask }) options += pickTask to (pickTitle.ifBlank { "Chosen task" }.take(40) + " (not open)")
                                 open.forEach { options += it.id to it.title.take(40) }
+                                val tagOptions = ArrayList<Pair<String, String>>()
+                                tagOptions += "" to "Last used"
+                                if (pickTag.isNotBlank() && pickTag !in settings.focusTags) tagOptions += pickTag to pickTag
+                                settings.focusTags.forEach { tagOptions += it to it }
                                 SGroup(
-                                    title = "Task",
-                                    footer = "The play button on the widget starts a round on this task. None starts one without a task. This applies to your Focus widgets.",
+                                    title = "Start with",
+                                    footer = "The play button on the widget starts a round with this tag and task. Tag: Last used is the one you used most recently. Task: None starts without a task. This applies to all your Focus widgets.",
                                 ) {
+                                    row { ChoiceRow("Tag", null, tagOptions, pickTag) { v -> pickTag = v } }
                                     row {
-                                        ChoiceRow("Start on", null, options, pickTask) { v ->
+                                        ChoiceRow("Task", null, options, pickTask) { v ->
                                             pickTask = v
                                             pickTitle = open.firstOrNull { it.id == v }?.title ?: ""
                                         }
@@ -171,7 +177,7 @@ class WidgetConfigActivity : ComponentActivity() {
                             Box(
                                 Modifier.fillMaxWidth().height(52.dp).clip(RoundedCornerShape(26.dp)).background(C.Accent).tap {
                                     WidgetStyle.save(this@WidgetConfigActivity, wid, style)
-                                    if (isFocus) app.prefs.update { it.copy(widgetFocusTaskId = pickTask, widgetFocusTaskTitle = pickTitle) }
+                                    if (isFocus) app.prefs.update { it.copy(widgetFocusTaskId = pickTask, widgetFocusTaskTitle = pickTitle, widgetFocusTag = pickTag) }
                                     // draw the widget first and only then report back, so the home screen cannot show an older picture over it
                                     lifecycleScope.launch {
                                         withContext(Dispatchers.IO) { try { QuickWidgetProvider.refreshNow(applicationContext) } catch (e: Exception) { } }

@@ -2,6 +2,12 @@
 
 Notable changes. Newest first. Versions follow [semantic versioning](https://semver.org): a change to the data format or a removed feature is a major version, a new feature is minor, a fix is patch.
 
+## 4.6.2 (2026-12-17)
+- Habits (issue #25): the reminder notification was cancelled by the very code that rescheduled the next one (`HabitReminders.schedule` called `cancel`, which also dismissed), so it vanished as soon as it rang. `schedule` now only replaces the alarm; the notification stays until Done, the habit is complete, or the reminder is turned off. The edit form says "First reminder at", lists the ring times (`HabitLogic.reminderTimes`) and the next one, and "Repeat through the day" starts at 9:00 to 21:00 when the window is narrow.
+- Reminders (issue #24): new tasks can get several default reminders (`defaultReminders`, a list; the old single `defaultReminder` in settings and backups is still read). Settings, Reminders, "Reminders for new tasks" is a tick list with Custom.
+- Focus (issue #24): Countdown length is remembered per tag (`tagCountdown`), set from the Length row or the Focus settings. A "Focus settings" row on the card opens the settings sheet in every mode. The Focus widget can start on a chosen tag (`widgetFocusTag`, this phone only, like the widget task).
+- Pages: the Calendar day list fades at its edges; the Focus page has more room at the bottom.
+
 ## 4.6.1 (2026-12-16)
 - Focus: Countdown mode (issue #20). A third mode beside Pomodoro and Open timer: one block of a chosen length (Length row on the card, presets from 15 min to 2 h, or Custom in the Focus settings; setting `countdownMin`). At zero the block is logged as completed, the round-end sound plays and the session ends (no break). Sessions are stored with mode 2.
 - Focus widget (issue #20): its settings have "Start on", a list of open tasks. The play button starts the round on that task (`widgetFocusTaskId`, kept on this phone, not in backups, one choice for all Focus widgets). The Quick Settings tile still starts without a task.

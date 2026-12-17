@@ -194,7 +194,7 @@ fun FocusScreen(
         2 -> BREAK_TEAL
         else -> C.Accent
     }
-    val idleMinutes = when (mode) { 0 -> linked?.durationMin ?: settings.focusMinFor(tag); 2 -> settings.countdownMin; else -> 0 }
+    val idleMinutes = when (mode) { 0 -> linked?.durationMin ?: settings.focusMinFor(tag); 2 -> settings.countdownFor(tag); else -> 0 }
     val doneToday = todaySeconds(sessions, today) +
         (if (state.active && state.phase == 0) (state.elapsed(now) / 1000L).toInt() else 0)
 
@@ -377,12 +377,18 @@ fun FocusScreen(
                         Div()
                         if (mode == 2) {
                             val presets = listOf(15, 25, 30, 45, 60, 90, 120)
-                            val shown = (presets + settings.countdownMin).distinct().sorted()
+                            val cur = settings.countdownFor(tag)
+                            val shown = (presets + cur).distinct().sorted()
                             ChoiceRow(
-                                "Length", null,
+                                "Length", if (tag.isNotBlank()) "Remembered for $tag" else null,
                                 shown.map { it to durText(it * 60) } + (-1 to "Custom\u2026"),
-                                settings.countdownMin,
-                            ) { v -> if (v == -1) showTune = true else onSettings { it.copy(countdownMin = v) } }
+                                cur,
+                            ) { v ->
+                                if (v == -1) showTune = true
+                                else onSettings { if (tag.isBlank()) it.copy(countdownMin = v) else it.withTagCountdown(tag, v) }
+                            }
+                            Div()
+                            NavRow("Focus settings", value = "Look, wallpaper, tags") { showTune = true }
                         } else NavRow(
                             "Timer",
                             value = if (mode == 0) "${settings.focusMinFor(tag)} \u00B7 ${settings.shortBreakMin} \u00B7 ${settings.longBreakMin} min" else "Open",
@@ -421,7 +427,7 @@ fun FocusScreen(
                     }
                 }
 
-                Spacer(Modifier.height(24.dp))
+                Spacer(Modifier.height(32.dp))
             }
             }
 
@@ -549,6 +555,7 @@ private fun NewTagDialog(onDismiss: () -> Unit, onAdd: (String) -> Unit) {
 private fun FocusSettingsSheet(settings: AppSettings, onChange: ((AppSettings) -> AppSettings) -> Unit, onDismiss: () -> Unit) {
     val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var editTag by remember { mutableStateOf<String?>(null) }
+    var editCountTag by remember { mutableStateOf<String?>(null) }
     var colorTag by remember { mutableStateOf<String?>(null) }
     colorTag?.let { t ->
         AlertDialog(
@@ -570,6 +577,12 @@ private fun FocusSettingsSheet(settings: AppSettings, onChange: ((AppSettings) -
             confirmButton = {},
             dismissButton = { TextButton(onClick = { colorTag = null }) { Text("Close", color = C.Dim) } },
         )
+    }
+    editCountTag?.let { t ->
+        NumberDialog("Countdown length for $t", settings.tagCountdownMin(t) ?: 0, 0, 720, "min", onDismiss = { editCountTag = null }) { v ->
+            onChange { it.withTagCountdown(t, v) }
+            editCountTag = null
+        }
     }
     editTag?.let { t ->
         NumberDialog("Focus length for $t", settings.tagMin(t) ?: 0, 0, 240, "min", onDismiss = { editTag = null }) { v ->
@@ -644,7 +657,7 @@ private fun FocusSettingsSheet(settings: AppSettings, onChange: ((AppSettings) -
             } else if (count) {
                 Card2 {
                     StepRow(
-                        "Length", durText(settings.countdownMin * 60),
+                        "Default length", durText(settings.countdownMin * 60),
                         { onChange { it.copy(countdownMin = (it.countdownMin - 5).coerceAtLeast(1)) } },
                         { onChange { it.copy(countdownMin = (it.countdownMin + 5).coerceAtMost(720)) } },
                         edit = { v -> onChange { it.copy(countdownMin = v) } }, editValue = settings.countdownMin, min = 1, max = 720,
@@ -706,13 +719,13 @@ private fun FocusSettingsSheet(settings: AppSettings, onChange: ((AppSettings) -
                             Box(Modifier.size(22.dp).clip(CircleShape).background(Color(TagColors.argb(settings.tagColor(t)))))
                             Text(t, color = C.Text, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
-                        if (!open && !count) {
-                            val own = settings.tagMin(t)
+                        if (!open) {
+                            val own = if (count) settings.tagCountdownMin(t) else settings.tagMin(t)
                             Text(
                                 if (own != null) durText(own * 60) else "default",
                                 color = if (own != null) C.Accent else C.Faint, style = MaterialTheme.typography.labelLarge,
                                 fontWeight = FontWeight.Bold,
-                                modifier = Modifier.clip(RoundedCornerShape(50)).tap { editTag = t }.padding(horizontal = 8.dp, vertical = 8.dp),
+                                modifier = Modifier.clip(RoundedCornerShape(50)).tap { if (count) editCountTag = t else editTag = t }.padding(horizontal = 8.dp, vertical = 8.dp),
                             )
                         }
                         Box(
@@ -724,7 +737,7 @@ private fun FocusSettingsSheet(settings: AppSettings, onChange: ((AppSettings) -
             }
             Text(
                 "Tap a tag to change its colour. The colour shows in the Focus widget's chart. " +
-                    (if (!open && !count) "Tap a tag's time to give it its own focus length, like Work 2h or Reading 45m; 0 goes back to the default. " else "") +
+                    (if (!open) "Tap a tag's time to give it its own " + (if (count) "countdown" else "focus") + " length, like Work 2h or Reading 45m; 0 goes back to the default. " else "") +
                     "Sessions already logged keep their tag.",
                 color = C.Faint, style = MaterialTheme.typography.bodySmall,
             )

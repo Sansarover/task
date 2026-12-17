@@ -15,7 +15,8 @@ data class AppSettings(
     /** time used for reminders of tasks that have a date but no time (minutes from midnight) */
     val defaultTimeMin: Int = 9 * 60,
     /** minutes before due for new tasks; -1 = no reminder */
-    val defaultReminder: Int = 0,
+    /** minutes before due that a new task with a date is reminded; several can be set, empty = no reminder */
+    val defaultReminders: List<Int> = listOf(0),
     val snoozeMin: Int = 10,
     val weekStartMonday: Boolean = true,
     /** 0 = keep forever */
@@ -68,6 +69,10 @@ data class AppSettings(
     val focusMode: Int = 0,
     /** length of a countdown in minutes */
     val countdownMin: Int = 30,
+    /** Countdown length per tag, "tag=minutes|tag=minutes" */
+    val tagCountdown: String = "",
+    /** the tag the Focus widget starts with ("" = the one used last) */
+    val widgetFocusTag: String = "",
     /** the task the Focus widget starts a round on (0 = none); belongs to this phone, not part of backups */
     val widgetFocusTaskId: Long = 0L,
     val widgetFocusTaskTitle: String = "",
@@ -175,6 +180,21 @@ data class AppSettings(
         if (i > 0 && it.substring(0, i) == tag) it.substring(i + 1).toIntOrNull()?.takeIf { m -> m > 0 } else null
     }
 
+    /** Countdown minutes remembered for [tag], or null when that tag has none */
+    fun tagCountdownMin(tag: String): Int? = if (tag.isBlank()) null else tagCountdown.split("|").firstNotNullOfOrNull {
+        val i = it.lastIndexOf('=')
+        if (i > 0 && it.substring(0, i) == tag) it.substring(i + 1).toIntOrNull()?.takeIf { m -> m > 0 } else null
+    }
+
+    /** the Countdown length for [tag]: its own, or the general one */
+    fun countdownFor(tag: String): Int = tagCountdownMin(tag) ?: countdownMin
+
+    fun withTagCountdown(tag: String, minutes: Int?): AppSettings {
+        val rest = tagCountdown.split("|").filter { it.isNotBlank() && it.substringBeforeLast('=') != tag }
+        val next = if (minutes == null || minutes <= 0) rest else rest + "$tag=$minutes"
+        return copy(tagCountdown = next.joinToString("|"))
+    }
+
     /** the focus length for a session with [tag] */
     fun focusMinFor(tag: String): Int = tagMin(tag) ?: focusMin
 
@@ -194,7 +214,8 @@ class Prefs(ctx: Context) {
         val d = AppSettings()
         return AppSettings(
             defaultTimeMin = sp.getInt("defaultTimeMin", d.defaultTimeMin),
-            defaultReminder = sp.getInt("defaultReminder", d.defaultReminder),
+            defaultReminders = if (sp.contains("defaultReminders")) (sp.getString("defaultReminders", "") ?: "").split(",").mapNotNull { it.trim().toIntOrNull() }.filter { it >= 0 }.distinct().sortedDescending()
+            else sp.getInt("defaultReminder", 0).let { if (it >= 0) listOf(it) else emptyList() },
             snoozeMin = sp.getInt("snoozeMin", d.snoozeMin),
             weekStartMonday = sp.getBoolean("weekStartMonday", d.weekStartMonday),
             keepCompletedDays = sp.getInt("keepCompletedDays", d.keepCompletedDays),
@@ -229,6 +250,8 @@ class Prefs(ctx: Context) {
             lastTag = sp.getString("lastTag", "") ?: "",
             focusMode = sp.getInt("focusMode", d.focusMode),
             countdownMin = sp.getInt("countdownMin", d.countdownMin),
+            tagCountdown = sp.getString("tagCountdown", d.tagCountdown) ?: "",
+            widgetFocusTag = sp.getString("widgetFocusTag", "") ?: "",
             widgetFocusTaskId = sp.getLong("widgetFocusTaskId", 0L),
             widgetFocusTaskTitle = sp.getString("widgetFocusTaskTitle", "") ?: "",
             keepScreenOn = sp.getBoolean("keepScreenOn", d.keepScreenOn),
@@ -287,7 +310,7 @@ class Prefs(ctx: Context) {
         flow.value = n
         sp.edit()
             .putInt("defaultTimeMin", n.defaultTimeMin)
-            .putInt("defaultReminder", n.defaultReminder)
+            .putString("defaultReminders", n.defaultReminders.joinToString(","))
             .putInt("snoozeMin", n.snoozeMin)
             .putBoolean("weekStartMonday", n.weekStartMonday)
             .putInt("keepCompletedDays", n.keepCompletedDays)
@@ -322,6 +345,8 @@ class Prefs(ctx: Context) {
             .putString("lastTag", n.lastTag)
             .putInt("focusMode", n.focusMode)
             .putInt("countdownMin", n.countdownMin)
+            .putString("tagCountdown", n.tagCountdown)
+            .putString("widgetFocusTag", n.widgetFocusTag)
             .putLong("widgetFocusTaskId", n.widgetFocusTaskId)
             .putString("widgetFocusTaskTitle", n.widgetFocusTaskTitle)
             .putBoolean("keepScreenOn", n.keepScreenOn)

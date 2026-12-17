@@ -160,16 +160,20 @@ object HabitLogic {
         return if (count * 2 >= goalOf(h)) 2 else 1
     }
 
+    /** The minutes of the day a reminder rings: the start time, then every [Habit.everyMin] up to [Habit.untilMin]. Empty when there is no reminder. */
+    fun reminderTimes(h: Habit): List<Int> {
+        if (h.reminderMin < 0) return emptyList()
+        val first = h.reminderMin.coerceIn(0, 1439)
+        if (h.everyMin <= 0) return listOf(first)
+        val last = maxOf(h.untilMin.coerceIn(0, 1439), first)
+        return generateSequence(first) { it + h.everyMin }.takeWhile { it <= last }.toList()
+    }
+
     /** The next time (epoch millis) a reminder should ring, from [nowMillis], or null if the habit has none. */
     fun nextReminder(h: Habit, nowMillis: Long, zone: java.time.ZoneId = java.time.ZoneId.systemDefault()): Long? {
         if (h.reminderMin < 0) return null
         val now = java.time.Instant.ofEpochMilli(nowMillis).atZone(zone)
-        val first = h.reminderMin.coerceIn(0, 1439)
-        // a repeating reminder rings at the start time, then every [everyMin] minutes up to [untilMin]
-        val times = if (h.everyMin <= 0) listOf(first) else {
-            val last = maxOf(h.untilMin.coerceIn(0, 1439), first)
-            generateSequence(first) { it + h.everyMin }.takeWhile { it <= last }.toList()
-        }
+        val times = reminderTimes(h)
         for (i in 0L..7L) {
             val day = now.toLocalDate().plusDays(i)
             if (!scheduledOn(h, day)) continue

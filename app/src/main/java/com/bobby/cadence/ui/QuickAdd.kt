@@ -98,7 +98,7 @@ private class ParseHighlight(
 }
 
 fun draftFromParsed(p: ParsedTask, s: AppSettings, rawTitle: String? = null): Draft {
-    val reminders = p.reminders ?: if (p.date != null && s.defaultReminder >= 0) listOf(s.defaultReminder) else emptyList()
+    val reminders = p.reminders ?: if (p.date != null) s.defaultReminders else emptyList()
     return Draft(
         title = rawTitle ?: p.title,
         notes = p.notes ?: "",

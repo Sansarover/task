@@ -35,8 +35,9 @@ object HabitReminders {
 
     /** Sets (or clears) the next reminder. [doneToday] skips today's ring when the habit is already done. */
     fun schedule(ctx: Context, h: Habit, doneToday: Boolean) {
-        cancel(ctx, h.id)
-        if (h.reminderMin < 0) return
+        // only the alarm is replaced here: the notification that just rang must stay on screen
+        cancelAlarm(ctx, h.id)
+        if (h.reminderMin < 0) { dismiss(ctx, h.id); return }
         val now = System.currentTimeMillis()
         var at = HabitLogic.nextReminder(h, now) ?: return
         if (doneToday && h.everyMin <= 0 && java.time.Instant.ofEpochMilli(at).atZone(java.time.ZoneId.systemDefault()).toLocalDate() == LocalDate.now()) {
@@ -50,7 +51,8 @@ object HabitReminders {
         }
     }
 
-    fun cancel(ctx: Context, id: Long) {
+    /** Removes the planned ring but leaves any notification that is already showing. */
+    private fun cancelAlarm(ctx: Context, id: Long) {
         try {
             val am = ctx.getSystemService(Context.ALARM_SERVICE) as AlarmManager
             val pi = pending(ctx, id, ACTION_FIRE)
@@ -58,6 +60,11 @@ object HabitReminders {
             pi.cancel()
         } catch (e: Exception) {
         }
+    }
+
+    /** Removes the planned ring and the notification (the habit was deleted or its reminder turned off). */
+    fun cancel(ctx: Context, id: Long) {
+        cancelAlarm(ctx, id)
         dismiss(ctx, id)
     }
 

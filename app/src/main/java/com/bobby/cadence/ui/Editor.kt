@@ -301,7 +301,7 @@ fun EditorSheet(
     initial: Draft,
     is24: Boolean,
     today: LocalDate,
-    defaultReminder: Int,
+    defaultReminders: List<Int>,
     onDismiss: () -> Unit,
     onSave: (Draft) -> Unit,
     onDelete: (() -> Unit)?,
@@ -631,7 +631,7 @@ fun EditorSheet(
 
     if (pickDate) DatePickDialog(d.date, onDismiss = { pickDate = false }) { picked -> d = d.copy(date = picked) }
     if (pickTime) TimePickDialog(d.time, is24, onDismiss = { pickTime = false }) { picked ->
-        d = d.copy(time = picked, reminders = if (d.reminders.isEmpty() && defaultReminder >= 0 && isNew) listOf(defaultReminder) else d.reminders)
+        d = d.copy(time = picked, reminders = if (d.reminders.isEmpty() && defaultReminders.isNotEmpty() && isNew) defaultReminders else d.reminders)
     }
     if (customLength) CustomOffsetDialog(
         onDismiss = { customLength = false }, title = "Takes about", confirm = "Set", units = listOf("minutes", "hours"),
@@ -714,7 +714,7 @@ private fun PropRow(
 }
 
 @Composable
-private fun CustomOffsetDialog(
+internal fun CustomOffsetDialog(
     onDismiss: () -> Unit,
     title: String = "Remind me before",
     confirm: String = "Add",

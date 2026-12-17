@@ -11,6 +11,22 @@ object ReleaseNotes {
 
     val all: List<Entry> = listOf(
         Entry(
+            "4.6.2", "Better reminders and a Countdown for every tag",
+            new = listOf(
+                "New tasks can get several reminders at once, for example 20 minutes before and at the time. Tick them in Settings, Reminders.",
+                "Countdown remembers its own length for each tag. Set it in Focus settings, or pick a tag and change Length.",
+                "Focus settings has its own row on the Focus page in every mode, so it is easy to find.",
+                "The Focus widget can start on a tag as well as a task. Choose both in the widget's settings.",
+                "A habit's reminder form lists the exact times it rings and when the next one is.",
+                "The Calendar day list fades softly at its edges, like the other pages.",
+            ),
+            fixes = listOf(
+                "A habit reminder now stays in your notifications until you tap Done or the habit is complete. It used to disappear the moment it rang.",
+                "Repeating habit reminders start at the time you chose, not earlier.",
+                "The last row on the Focus page has room below it.",
+            ),
+        ),
+        Entry(
             "4.6.1", "Countdown, events, groups and softer edges",
             new = listOf(
                 "Focus has a Countdown: pick a length like 45 minutes, press start, and it rings at zero. No breaks, and it is saved in your focus history.",

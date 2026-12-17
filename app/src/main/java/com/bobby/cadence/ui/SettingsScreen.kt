@@ -149,7 +149,7 @@ private fun HubPage(settings: AppSettings, perms: Perms, onClose: () -> Unit, mo
                     NavRow("Pages", if (off == 0) "All on" else "$off off", glyph = Glyph.TUNE) { go(SPage.PAGES) }
                 }
                 row { NavRow("Tasks", startViewName(settings.startView), glyph = Glyph.CHECK_CIRCLE) { go(SPage.TASKS) } }
-                row { NavRow("Reminders", reminderName(settings.defaultReminder), glyph = Glyph.BELL) { go(SPage.REMINDERS) } }
+                row { NavRow("Reminders", reminderSummary(settings.defaultReminders), glyph = Glyph.BELL) { go(SPage.REMINDERS) } }
             }
             SGroup {
                 row { NavRow("Calendar", if (perms.calendar) (if (settings.showDeviceEvents) "Shown" else "Hidden") else "Off", glyph = Glyph.CALENDAR) { go(SPage.CALENDAR) } }
@@ -181,10 +181,13 @@ private fun HubPage(settings: AppSettings, perms: Perms, onClose: () -> Unit, mo
 
 private fun fontName(s: AppSettings) = when (s.font) { 0 -> "Manrope"; 1 -> "Google Sans"; 4 -> "Google Sans Flex"; CustomFont.CHOICE -> s.customFontName.substringBefore('|').ifBlank { "Your font" }; else -> "System" }
 private fun startViewName(k: String) = START_VIEWS.firstOrNull { it.first == k }?.second ?: "All tasks"
-private fun reminderName(m: Int) = REMINDERS.firstOrNull { it.first == m }?.second ?: "At time"
+private fun reminderSummary(r: List<Int>): String = when {
+    r.isEmpty() -> "None"
+    r.size == 1 -> Fmt.offsetLabel(r[0])
+    else -> r.sortedDescending().joinToString(", ") { if (it <= 0) "At time" else Fmt.offset(it) + " before" }
+}
 
 private val START_VIEWS = listOf("ALL" to "All tasks", "TODAY" to "Today", "UPCOMING" to "Upcoming", "OVERDUE" to "Overdue", "REPEATING" to "Repeating")
-private val REMINDERS = listOf(-1 to "None", 0 to "At time", 5 to "5 min before", 10 to "10 min before", 30 to "30 min before", 60 to "1 hour before", 1440 to "1 day before")
 
 // ---------------------------------------------------------------------------------------------
 // Appearance
@@ -422,14 +425,54 @@ private fun TasksPage(
 // Reminders
 // ---------------------------------------------------------------------------------------------
 
+/** Tick as many default reminders as you like, for example "20 min before" and "At time". */
+@Composable
+private fun DefaultRemindersDialog(current: List<Int>, onDismiss: () -> Unit, onSave: (List<Int>) -> Unit) {
+    val picked = remember { mutableStateOf(current.toSet()) }
+    val custom = remember { mutableStateOf(false) }
+    val all = (listOf(0, 5, 10, 15, 20, 30, 60, 120, 1440) + picked.value).distinct().sorted()
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = C.SurfaceHi,
+        title = { Text("Reminders for new tasks", color = C.Text) },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                all.forEach { m ->
+                    val on = m in picked.value
+                    Row(
+                        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).tap { picked.value = if (on) picked.value - m else picked.value + m }.padding(horizontal = 4.dp, vertical = 2.dp),
+                        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        androidx.compose.material3.Checkbox(
+                            checked = on, onCheckedChange = null,
+                            colors = androidx.compose.material3.CheckboxDefaults.colors(checkedColor = C.Accent, uncheckedColor = C.Faint, checkmarkColor = C.AccentOn),
+                        )
+                        Text(Fmt.offsetLabel(m), color = if (on) C.Text else C.Dim, style = MaterialTheme.typography.bodyLarge, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal)
+                    }
+                }
+                TextButton(onClick = { custom.value = true }) { Text("Custom\u2026", color = C.Accent) }
+                Text(
+                    "Tick as many as you like, for example 20 min before and At time. Nothing ticked means no reminder.",
+                    color = C.Faint, style = MaterialTheme.typography.bodySmall,
+                )
+            }
+        },
+        confirmButton = { TextButton(onClick = { onSave(picked.value.sortedDescending()) }) { Text("Done", color = C.Accent) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel", color = C.Dim) } },
+    )
+    if (custom.value) CustomOffsetDialog(onDismiss = { custom.value = false }) { minutes -> picked.value = picked.value + minutes.coerceIn(1, 60 * 24 * 60) }
+}
+
 @Composable
 private fun RemindersPage(s: AppSettings, is24: Boolean, onChange: ((AppSettings) -> AppSettings) -> Unit, perms: Perms, back: () -> Unit) {
     val ctx = LocalContext.current
     var pickTime by remember { mutableStateOf(false) }
     var pickSummary by remember { mutableStateOf(false) }
+    var pickReminders by remember { mutableStateOf(false) }
+    if (pickReminders) DefaultRemindersDialog(s.defaultReminders, onDismiss = { pickReminders = false }) { picked -> onChange { it.copy(defaultReminders = picked) }; pickReminders = false }
     SettingsPage("Reminders", back, Glyph.BELL, "When and how Cadence nudges you.") {
         SGroup(title = "Defaults") {
-            row { ChoiceRow("Reminder for new tasks", "Added to every task that has a date", REMINDERS, s.defaultReminder) { v -> onChange { it.copy(defaultReminder = v) } } }
+            row { NavRow("Reminders for new tasks", reminderSummary(s.defaultReminders), "Added to every task or event that has a date. You can pick several.") { pickReminders = true } }
             row { NavRow("Time for all-day tasks", Fmt.minutes(s.defaultTimeMin, is24), "Their reminders fire at this time") { pickTime = true } }
             row {
                 ChoiceRow(

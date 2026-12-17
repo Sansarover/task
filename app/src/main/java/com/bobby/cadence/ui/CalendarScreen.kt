@@ -29,6 +29,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -386,7 +387,10 @@ fun CalendarScreen(
                     )
                 }
             } else {
+                val dayList = rememberLazyListState()
                 LazyColumn(
+                    state = dayList,
+                    modifier = Modifier.edgeFade(dayList),
                     contentPadding = PaddingValues(start = 22.dp, end = 22.dp, top = 18.dp, bottom = 16.dp),
                 ) {
                     items(rows.size) { i ->
