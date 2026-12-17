@@ -30,3 +30,10 @@ jobs:
         run: gradle :app:testDebugUnitTest --no-daemon
       - name: Build
         run: gradle :app:assembleRelease --no-daemon
+      # the exported Room schema (one file per database version); commit it to app/schemas to keep it
+      - name: Keep the database schema
+        uses: actions/upload-artifact@v4
+        with:
+          name: room-schemas
+          path: app/schemas
+          if-no-files-found: warn

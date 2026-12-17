@@ -168,7 +168,7 @@ interface TaskDao {
 
 @Database(
     entities = [Task::class, FocusSession::class, Tombstone::class, Project::class, Subtask::class, Habit::class, HabitLog::class],
-    version = 9, exportSchema = false,
+    version = 9, exportSchema = true,
 )
 abstract class AppDatabase : RoomDatabase() {
     abstract fun taskDao(): TaskDao

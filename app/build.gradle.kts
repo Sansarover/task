@@ -5,6 +5,11 @@ plugins {
     id("com.google.devtools.ksp")
 }
 
+// Room writes the database schema of every version here, so a migration can be checked against the real one
+ksp {
+    arg("room.schemaLocation", "$projectDir/schemas")
+}
+
 android {
     namespace = "com.bobby.cadence"
     compileSdk = 35
