@@ -208,7 +208,12 @@ class TaskRepository(
         val series = if (t.seriesId == 0L) t.id else t.seriesId
         // never a second open row for the same occurrence
         dao.openOccurrence(series, t.occurrence + 1).firstOrNull()?.let { return null }
+        // remember a 29th, 30th or 31st, so a month that is too short does not move the series to the 28th for good
+        val anchored = if (due.dayOfMonth > 28 && rule.dayOfMonth == 0 && rule.basis == RepeatBasis.FROM_DUE &&
+            (rule.unit == RepeatUnit.YEAR || (rule.unit == RepeatUnit.MONTH && rule.monthMode == MonthMode.DAY_OF_MONTH))
+        ) RecurrenceJson.toJson(rule.copy(dayOfMonth = due.dayOfMonth)) else t.recurrence
         val clone = t.copy(
+            recurrence = anchored,
             id = 0,
             uuid = "",
             updatedAt = 0L,

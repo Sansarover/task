@@ -129,7 +129,11 @@ object RecurrenceCalc {
                     MonthMode.NTH_WEEKDAY -> nthWeekdayOf(ym, rec.nthWeekday, rec.nth)
                 }
             }
-            RepeatUnit.YEAR -> base.plusYears(n.toLong())
+            RepeatUnit.YEAR -> {
+                val y = base.plusYears(n.toLong())
+                // a Feb 29 series returns to the 29th in the next leap year instead of staying on the 28th
+                if (rec.basis == RepeatBasis.FROM_DUE && rec.dayOfMonth > 0) y.withDayOfMonth(rec.dayOfMonth.coerceAtMost(y.lengthOfMonth())) else y
+            }
         }
     }
 

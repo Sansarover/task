@@ -188,11 +188,19 @@ class FocusEngine(private val ctx: Context, private val dao: FocusDao, private v
         if (s.mode == 2) finishCountdown(s) else advance(natural = true)
     }
 
-    /** After a reboot or a process restart: re-arm the alarm or finish a phase that ended meanwhile. */
+    /**
+     * After a process restart (or an app update, or a clock change): re-arm the alarm or finish a phase that ended meanwhile.
+     * After a real reboot ([rebooted]) the phone was off for an unknown time, so a running timer is paused instead of being
+     * finished or credited: it keeps the time it had counted when it last started or paused, and the person resumes or ends it.
+     */
     @Synchronized
-    fun onBoot() {
+    fun onBoot(rebooted: Boolean = false) {
         val s = flow.value
         if (!s.active) return
+        if (rebooted && s.running) {
+            set(s.copy(elapsedBefore = s.elapsedBefore.coerceAtMost(s.plannedMs.takeIf { it > 0L } ?: Long.MAX_VALUE), segStart = 0L))
+            return
+        }
         if (s.timed && s.running && s.remaining(System.currentTimeMillis()) <= 0L) { if (s.mode == 2) finishCountdown(s) else advance(natural = true) }
         else set(s)
     }

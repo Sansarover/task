@@ -91,6 +91,13 @@ class RecurrenceTest {
         assertEquals(d(2026, 12, 24), RecurrenceCalc.next(d(2026, 12, 1), done, done, r, 1))
     }
 
+    @Test fun aLeapDaySeriesReturnsToTheTwentyNinth() {
+        val r = Recurrence(unit = RepeatUnit.YEAR, dayOfMonth = 29)
+        assertEquals(d(2027, 2, 28), step(d(2026, 2, 28), r.copy(dayOfMonth = 28)))
+        assertEquals(d(2028, 2, 29), step(d(2027, 2, 28), r))
+        assertEquals(d(2029, 2, 28), step(d(2028, 2, 29), r))
+    }
+
     @Test fun calendarProjectionListsFutureDatesInsideTheWindow() {
         val r = Recurrence(unit = RepeatUnit.DAY)
         val out = RecurrenceCalc.project(d(2026, 12, 17), r, 1, d(2026, 12, 18), d(2026, 12, 20))

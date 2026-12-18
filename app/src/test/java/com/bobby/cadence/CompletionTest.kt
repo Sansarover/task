@@ -85,6 +85,15 @@ class CompletionTest {
         assertEquals(1, rows.count { !it.completed })
     }
 
+    @Test fun aMonthlyTaskOnThe31stComesBackToThe31stAfterFebruary() = runBlocking {
+        val jan31 = LocalDate.of(2026, 1, 31)
+        val id = repo.add(Task(title = "Rent", dueDate = jan31.toEpochDay(), recurrence = RecurrenceJson.toJson(Recurrence(unit = RepeatUnit.MONTH))))
+        val feb = repo.get(repo.complete(repo.get(id)!!, jan31)!!)!!
+        assertEquals(LocalDate.of(2026, 2, 28).toEpochDay(), feb.dueDate)
+        val mar = repo.get(repo.complete(feb, LocalDate.of(2026, 2, 28))!!)!!
+        assertEquals(LocalDate.of(2026, 3, 31).toEpochDay(), mar.dueDate)
+    }
+
     @Test fun completingASingleTaskTwiceChangesNothingTheSecondTime() = runBlocking {
         val id = repo.add(Task(title = "Call mom"))
         assertNull(repo.complete(repo.get(id)!!, today))

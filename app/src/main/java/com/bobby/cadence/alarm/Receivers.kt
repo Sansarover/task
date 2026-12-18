@@ -78,7 +78,7 @@ class BootReceiver : BroadcastReceiver() {
         runAsync {
             if (late) app.repo.deliverMissed()
             app.repo.rescheduleAll()
-            app.focus.onBoot()
+            app.focus.onBoot(rebooted = action == Intent.ACTION_BOOT_COMPLETED)
             // the date, the clock or the time zone changed (or the app was updated): the widgets show the right day again
             try { com.bobby.cadence.widget.QuickWidgetProvider.refreshNow(app) } catch (e: Exception) { }
         }
