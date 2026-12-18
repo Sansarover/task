@@ -31,7 +31,7 @@ class HabitRepository(private val ctx: Context, private val dao: HabitDao) {
             dao.insert(clean)
             clean.id
         }
-        dao.get(id)?.let { HabitReminders.schedule(ctx, it, doneToday = false) }
+        dao.get(id)?.let { HabitReminders.schedule(ctx, it, doneToday = doneForReminder(it)) }
         poke()
         return id
     }
@@ -49,7 +49,7 @@ class HabitRepository(private val ctx: Context, private val dao: HabitDao) {
     suspend fun restore(h: Habit, marks: List<HabitLog>) {
         dao.insert(h)
         dao.insertLogs(marks)
-        HabitReminders.schedule(ctx, h, doneToday = false)
+        HabitReminders.schedule(ctx, h, doneToday = doneForReminder(h))
         poke()
     }
 
@@ -70,7 +70,8 @@ class HabitRepository(private val ctx: Context, private val dao: HabitDao) {
     /** What the reminder needs to know: has the habit been done today (or, for a per-week habit, is the week already complete)? */
     suspend fun doneForReminder(h: Habit, today: LocalDate = LocalDate.now()): Boolean {
         val map = dao.logsOf(h.id).associate { it.day to it.count }
-        val mondayFirst = true
+        // the same week start the screens use, so a weekly habit is judged the same way everywhere
+        val mondayFirst = (ctx.applicationContext as? com.bobby.cadence.CadenceApp)?.prefs?.state?.value?.weekStartMonday ?: true
         return !HabitLogic.dueToday(h, map, today, mondayFirst) || HabitLogic.doneOn(h, map, today)
     }
 
