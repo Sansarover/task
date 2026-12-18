@@ -125,6 +125,8 @@ data class AppSettings(
     val addToPhone: Boolean = false,
     /** High priority reminders wake the screen with a full-screen card, like an alarm */
     val urgentFullScreen: Boolean = false,
+    /** minutes before a High priority task with a time that a live countdown shows; 0 = off */
+    val liveCountdownMin: Int = 0,
     /** the speech recogniser used for dictation (flattened component name); blank = the phone's default. Belongs to this phone. */
     val speechEngine: String = "",
     /** the look: an index into Themes.all (0 AMOLED black, 1 Dark, 2 Graphite, 3 Light, 4 Midnight, 5 Mocha) */
@@ -279,6 +281,7 @@ class Prefs(ctx: Context) {
             confetti = sp.getBoolean("confetti", d.confetti),
             addToPhone = sp.getBoolean("addToPhone", d.addToPhone),
             urgentFullScreen = sp.getBoolean("urgentFullScreen", d.urgentFullScreen),
+            liveCountdownMin = sp.getInt("liveCountdownMin", d.liveCountdownMin).coerceIn(0, 240),
             speechEngine = sp.getString("speechEngine", d.speechEngine) ?: "",
             theme = sp.getInt("theme", d.theme),
             themeFollowSystem = sp.getBoolean("themeFollowSystem", d.themeFollowSystem),
@@ -374,6 +377,7 @@ class Prefs(ctx: Context) {
             .putBoolean("confetti", n.confetti)
             .putBoolean("addToPhone", n.addToPhone)
             .putBoolean("urgentFullScreen", n.urgentFullScreen)
+            .putInt("liveCountdownMin", n.liveCountdownMin)
             .putString("speechEngine", n.speechEngine)
             .putInt("theme", n.theme)
             .putBoolean("themeFollowSystem", n.themeFollowSystem)

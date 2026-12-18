@@ -304,10 +304,32 @@ class TaskRepository(
         return t
     }
 
+    /** The Dismiss button on the live countdown: hides it, and keeps it hidden until the task is due. */
+    suspend fun dismissLive(id: Long) {
+        val t = dao.get(id)
+        val due = t?.let { scheduler.dueMillis(it) }
+        if (due != null) com.bobby.cadence.alarm.FiredLog.mark(ctx, id, ReminderScheduler.LIVE_IDX, due)
+        Notifier.dismissLive(ctx, id)
+    }
+
     suspend fun onReminderFired(id: Long, idx: Int, at: Long = 0L) {
         val t = dao.get(id) ?: return
-        if (at > 0L) com.bobby.cadence.alarm.FiredLog.mark(ctx, id, idx, at)
         if (t.completed) return
+        if (at > 0L) {
+            // the same alarm delivered twice is shown once
+            if (idx != ReminderScheduler.LIVE_IDX && com.bobby.cadence.alarm.FiredLog.has(ctx, id, idx, at)) return
+            // an alarm that no longer matches the task (it was edited or moved) is dropped, and the right ones are set again
+            if (!scheduler.isCurrent(t, idx, at)) {
+                scheduler.schedule(t, userEdit = false)
+                return
+            }
+            if (idx != ReminderScheduler.LIVE_IDX) com.bobby.cadence.alarm.FiredLog.mark(ctx, id, idx, at)
+        }
+        if (idx == ReminderScheduler.LIVE_IDX) {
+            scheduler.dueMillis(t)?.let { Notifier.showLive(ctx, t, it) }
+            return
+        }
+        Notifier.dismissLive(ctx, id)
         var current = t
         if (idx == ReminderScheduler.SNOOZE_IDX) {
             current = t.copy(snoozedUntil = null)

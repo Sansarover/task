@@ -31,6 +31,8 @@ class ReminderScheduler(private val ctx: Context, private val prefs: Prefs) {
         const val CATCH_UP_MS = 2 * 60 * 60 * 1000L
         const val MAX_OFFSETS = 8
         const val SNOOZE_IDX = 15
+        /** the live countdown that starts before a High priority task is due */
+        const val LIVE_IDX = 14
     }
 
     private val am: AlarmManager get() = ctx.getSystemService(Context.ALARM_SERVICE) as AlarmManager
@@ -69,6 +71,25 @@ class ReminderScheduler(private val ctx: Context, private val prefs: Prefs) {
         return out
     }
 
+    /** When a task with a time is due, in epoch millis; null for undated or all-day tasks. */
+    fun dueMillis(t: Task): Long? {
+        val date = t.date ?: return null
+        val time = t.time ?: return null
+        return ZonedDateTime.of(date, time, ZoneId.systemDefault()).toInstant().toEpochMilli()
+    }
+
+    /** Start of the live countdown (Settings, Reminders), only for High priority tasks that have a time. */
+    private fun liveTrigger(t: Task): Pair<Int, Long>? {
+        val minutes = prefs.state.value.liveCountdownMin
+        if (minutes <= 0 || t.priority < 3 || t.isEvent || t.completed) return null
+        val due = dueMillis(t) ?: return null
+        return LIVE_IDX to due - minutes * 60_000L
+    }
+
+    /** True when an alarm with this index and time still belongs to the task. Alarms that left behind after an edit do not. */
+    fun isCurrent(t: Task, idx: Int, at: Long): Boolean =
+        allTriggers(t).any { it.first == idx && it.second == at } || liveTrigger(t)?.let { it.first == idx && it.second == at } == true
+
     /** Trigger times (index, epoch millis) that are still in the future. */
     fun triggerTimes(t: Task): List<Pair<Int, Long>> {
         val now = System.currentTimeMillis()
@@ -91,7 +112,15 @@ class ReminderScheduler(private val ctx: Context, private val prefs: Prefs) {
         cancel(t.id)
         if (t.completed) return
         val now = System.currentTimeMillis()
-        for ((idx, millis) in allTriggers(t)) {
+        val live = liveTrigger(t)
+        if (live == null || live.second > now) Notifier.dismissLive(ctx, t.id)
+        for ((idx, millis) in allTriggers(t) + listOfNotNull(live)) {
+            if (idx == LIVE_IDX && millis <= now) {
+                // already inside the countdown window: show it now (until the task is due)
+                val due = dueMillis(t)
+                if (due != null && due > now) Notifier.showLive(ctx, t, due)
+                continue
+            }
             if (millis <= now) {
                 if (userEdit) FiredLog.mark(ctx, t.id, idx, millis)
                 continue
@@ -107,6 +136,7 @@ class ReminderScheduler(private val ctx: Context, private val prefs: Prefs) {
     fun cancel(id: Long) {
         for (idx in 0 until MAX_OFFSETS) cancelOne(id, idx)
         cancelOne(id, SNOOZE_IDX)
+        cancelOne(id, LIVE_IDX)
     }
 
     private fun cancelOne(id: Long, idx: Int) {

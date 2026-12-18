@@ -25,6 +25,9 @@ object Notifier {
     const val ACTION_DONE = "com.bobby.cadence.ACTION_DONE"
     const val ACTION_SNOOZE = "com.bobby.cadence.ACTION_SNOOZE"
     const val ACTION_SKIP = "com.bobby.cadence.ACTION_SKIP"
+    const val ACTION_DISMISS_LIVE = "com.bobby.cadence.ACTION_DISMISS_LIVE"
+    const val CHANNEL_LIVE = "task_live"
+    private const val TAG_LIVE = "task_live"
     const val EXTRA_MINUTES = "minutes"
     const val EXTRA_UNTIL = "until"
 
@@ -60,6 +63,70 @@ object Notifier {
 
     fun dismiss(ctx: Context, id: Long) {
         NotificationManagerCompat.from(ctx).cancel(TAG, id.toInt())
+        dismissLive(ctx, id)
+    }
+
+    fun dismissLive(ctx: Context, id: Long) {
+        NotificationManagerCompat.from(ctx).cancel(TAG_LIVE, id.toInt())
+    }
+
+    private fun ensureLiveChannel(ctx: Context) {
+        val nm = ctx.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        if (nm.getNotificationChannel(CHANNEL_LIVE) != null) return
+        val ch = NotificationChannel(CHANNEL_LIVE, "Urgent task countdown", NotificationManager.IMPORTANCE_LOW).apply {
+            description = "A quiet live countdown before a High priority task is due"
+            setShowBadge(false)
+            lockscreenVisibility = android.app.Notification.VISIBILITY_PUBLIC
+        }
+        nm.createNotificationChannel(ch)
+    }
+
+    /**
+     * A quiet countdown to a High priority task, shown from [Settings, Reminders] minutes before it is due until it is due.
+     * It is also marked as a Live Update, so Android 16 and newer can pin it to the status bar and lock screen.
+     */
+    fun showLive(ctx: Context, task: Task, dueMillis: Long) {
+        if (!canPost(ctx)) return
+        val now = System.currentTimeMillis()
+        if (dueMillis <= now || task.completed) return
+        // dismissed by the person: it stays gone until the task is due
+        if (FiredLog.has(ctx, task.id, ReminderScheduler.LIVE_IDX, dueMillis)) return
+        ensureLiveChannel(ctx)
+        val is24 = DateFormat.is24HourFormat(ctx)
+        val timeStr = task.time?.let { Fmt.time(it, is24) }
+        val open = PendingIntent.getActivity(
+            ctx, task.id.toInt(),
+            Intent(ctx, MainActivity::class.java)
+                .putExtra(Actions.EXTRA_TASK_ID, task.id)
+                .putExtra(Actions.EXTRA_CARD, true)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
+        val snoozeMin = (ctx.applicationContext as com.bobby.cadence.CadenceApp).prefs.state.value.snoozeMin
+        val b = NotificationCompat.Builder(ctx, CHANNEL_LIVE)
+            .setSmallIcon(R.drawable.ic_stat_task)
+            .setContentTitle(task.title)
+            .setContentText(if (timeStr != null) "Due at $timeStr" else "Due soon")
+            .setCategory(NotificationCompat.CATEGORY_PROGRESS)
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+            .setOngoing(true)
+            .setOnlyAlertOnce(true)
+            .setSilent(true)
+            .setUsesChronometer(true)
+            .setChronometerCountDown(true)
+            .setWhen(dueMillis)
+            .setShowWhen(true)
+            .setTimeoutAfter(dueMillis - now)
+            .setContentIntent(open)
+            .setColor((ctx.applicationContext as com.bobby.cadence.CadenceApp).prefs.state.value.let { com.bobby.cadence.ui.Accents.resolve(it.accent, it.accentSeed) }.main.toArgb())
+            .addAction(action("Done", actionIntent(ctx, ACTION_DONE, task.id, 0)))
+            .addAction(action("Snooze ${Fmt.offset(snoozeMin)}", actionIntent(ctx, ACTION_SNOOZE, task.id, snoozeMin)))
+            .addAction(action("Dismiss", actionIntent(ctx, ACTION_DISMISS_LIVE, task.id, 0)))
+        LiveUpdates.promote(b)
+        try {
+            NotificationManagerCompat.from(ctx).notify(TAG_LIVE, task.id.toInt(), b.build())
+        } catch (e: SecurityException) {
+        }
     }
 
     private fun actionIntent(ctx: Context, action: String, id: Long, minutes: Int, until: Long = 0L): PendingIntent {
@@ -70,7 +137,7 @@ object Notifier {
             .putExtra(EXTRA_MINUTES, minutes)
             .putExtra(EXTRA_UNTIL, until)
         return PendingIntent.getBroadcast(
-            ctx, (id * 5 + (if (action == ACTION_DONE) 0 else if (action == ACTION_SKIP) 4 else if (until > 0L) 3 else if (minutes <= 30) 1 else 2)).toInt() + 1_000_000, intent,
+            ctx, (if (action == ACTION_DISMISS_LIVE) 3_000_000L else 0L).toInt() + (id * 5 + (if (action == ACTION_DONE) 0 else if (action == ACTION_SKIP) 4 else if (until > 0L) 3 else if (minutes <= 30) 1 else 2)).toInt() + 1_000_000, intent,
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
     }

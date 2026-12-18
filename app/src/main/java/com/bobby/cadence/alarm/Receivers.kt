@@ -43,6 +43,7 @@ class ActionReceiver : BroadcastReceiver() {
         when (intent.action) {
             Notifier.ACTION_DONE -> runAsync { app.repo.completeById(id) }
             Notifier.ACTION_SKIP -> runAsync { app.repo.skipById(id) }
+            Notifier.ACTION_DISMISS_LIVE -> runAsync { app.repo.dismissLive(id) }
             Notifier.ACTION_SNOOZE -> {
                 val until = intent.getLongExtra(Notifier.EXTRA_UNTIL, 0L)
                 val minutes = if (until > 0L) SnoozeTargets.minutesUntil(until) else intent.getIntExtra(Notifier.EXTRA_MINUTES, 10)

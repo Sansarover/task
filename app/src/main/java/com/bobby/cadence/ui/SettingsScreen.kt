@@ -517,6 +517,18 @@ private fun RemindersPage(s: AppSettings, is24: Boolean, onChange: ((AppSettings
                 row { StatusRow("Full-screen notifications", false, "", "Needed to show over the lock screen", "Allow") { perms.askFullScreen() } }
             }
         }
+        SGroup(
+            title = "Live countdown",
+            footer = "A quiet notification with a countdown to a High priority task that has a time, from this long before it is due. On Android 16 and newer it can also appear as a Live Update on the status bar and lock screen.",
+        ) {
+            row {
+                ChoiceRow(
+                    "Show a countdown", "Before High priority tasks",
+                    listOf(0 to "Off", 5 to "5 min before", 10 to "10 min before", 15 to "15 min before", 30 to "30 min before", 60 to "1 hour before"),
+                    s.liveCountdownMin,
+                ) { v -> onChange { it.copy(liveCountdownMin = v) } }
+            }
+        }
         SGroup(title = "Morning summary", footer = "One quiet notification with what is due today. Skipped on days with nothing due.") {
             row { SwitchRow("Daily summary", null, s.summaryEnabled) { v -> onChange { it.copy(summaryEnabled = v) } } }
             if (s.summaryEnabled) row { NavRow("Time", Fmt.minutes(s.summaryTimeMin, is24)) { pickSummary = true } }

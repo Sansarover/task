@@ -370,6 +370,7 @@ class FocusEngine(private val ctx: Context, private val dao: FocusDao, private v
                 }
             }
         }
+        LiveUpdates.promote(b)
         try { nm.notify(NOTIF_RUN, b.build()) } catch (e: SecurityException) { }
     }
 
