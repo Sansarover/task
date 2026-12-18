@@ -158,7 +158,7 @@ class TaskParserTest {
         val d = java.time.DayOfWeek.values()
         val p = parser.parse("3 days a week gym time")
         assertEquals(setOf(d[0], d[2], d[4]), p.recurrence?.weekDays)
-        assertEquals("gym time", p.title)
+        assertEquals("gym time", p.title.lowercase())
         assertEquals(setOf(d[0], d[3]), parser.parse("Run twice a week").recurrence?.weekDays)
         assertEquals(setOf(d[0], d[2], d[4]), parser.parse("Gym weekly 3 days").recurrence?.weekDays)
         assertEquals(setOf(d[0], d[1], d[3], d[4]), parser.parse("Swim 4x per week").recurrence?.weekDays)

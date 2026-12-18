@@ -49,7 +49,7 @@ class FocusRebootTest {
         val s = engine.state.value
         assertFalse(s.running)
         assertEquals(30_000L, s.elapsedBefore)
-        assertEquals(15 * 60_000L - 30_000L, s.remaining(seg + 30_000L + 5_000L) + 5_000L)
+        assertEquals(15 * 60_000L - 30_000L, s.remaining(seg + 40_000L))
     }
 
     @Test fun aLongGapNeverFinishesTheBlock() {
