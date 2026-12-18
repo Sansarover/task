@@ -638,6 +638,7 @@ private fun DataPage(
 ) {
     val ctx = LocalContext.current
     var pendingImport by remember { mutableStateOf<Uri?>(null) }
+    var undoRestoreAsk by remember { mutableStateOf(false) }
 
     val exportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
         if (uri != null) onExport { json ->
@@ -721,9 +722,12 @@ private fun DataPage(
                     importLauncher.launch(arrayOf("application/json", "text/plain", "application/octet-stream", "*/*"))
                 }
             }
+            if (java.io.File(ctx.filesDir, com.bobby.cadence.data.TaskRepository.SAFETY_FILE).exists()) {
+                row { ActionRow("Undo last restore", "Goes back to what was on this phone before the last import") { undoRestoreAsk = true } }
+            }
             row { ActionRow("Add from JSON", "Paste tasks a chat assistant wrote for you; they are added to what you have") { showJsonAdd = true } }
         }
-        SGroup(title = "Automatic backup", footer = "Keeps the newest 5. A folder synced by Drive or similar also protects you if the phone is lost.") {
+        SGroup(title = "Automatic backup", footer = "Keeps the newest 7. A folder synced by Drive or similar also protects you if the phone is lost.") {
             row {
                 SwitchRow("Back up automatically", null, s.backupEnabled) { v ->
                     if (v && s.backupFolderUri.isBlank()) folderLauncher.launch(null) else onChange { it.copy(backupEnabled = v) }
@@ -774,6 +778,30 @@ private fun DataPage(
         )
     }
 
+    if (undoRestoreAsk) {
+        AlertDialog(
+            onDismissRequest = { undoRestoreAsk = false },
+            containerColor = C.SurfaceHi,
+            title = { Text("Undo last restore?", color = C.Text) },
+            text = { Text("Your tasks, habits, focus history and settings go back to what they were just before the last import. What is on the phone now is kept the same way, so this can be undone too.", color = C.Dim) },
+            confirmButton = {
+                TextButton(onClick = {
+                    undoRestoreAsk = false
+                    val text = try {
+                        java.io.File(ctx.filesDir, com.bobby.cadence.data.TaskRepository.SAFETY_FILE).readText()
+                    } catch (e: Exception) {
+                        null
+                    }
+                    if (text == null) Toast.makeText(ctx, "Could not read the saved copy", Toast.LENGTH_SHORT).show()
+                    else onImport(text) { n ->
+                        Toast.makeText(ctx, if (n >= 0) "Went back to the earlier data ($n tasks)" else "Could not restore. Nothing was changed.", Toast.LENGTH_LONG).show()
+                    }
+                }) { Text("Go back", color = C.Danger) }
+            },
+            dismissButton = { TextButton(onClick = { undoRestoreAsk = false }) { Text("Cancel", color = C.Dim) } },
+        )
+    }
+
     val uri = pendingImport
     if (uri != null) {
         AlertDialog(
@@ -795,8 +823,9 @@ private fun DataPage(
                             ctx,
                             when {
                                 n == com.bobby.cadence.data.TaskRepository.IMPORT_TOO_NEW -> "This backup is from a newer version of Cadence. Update the app first."
+                                n == com.bobby.cadence.data.TaskRepository.IMPORT_FAILED -> "Could not restore. Nothing was changed."
                                 n < 0 -> "That is not a Cadence backup"
-                                else -> "Imported $n tasks"
+                                else -> "Imported $n tasks. What was here before is kept; see Undo last restore."
                             },
                             Toast.LENGTH_LONG,
                         ).show()

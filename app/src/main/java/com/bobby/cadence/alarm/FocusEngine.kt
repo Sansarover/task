@@ -160,6 +160,14 @@ class FocusEngine(private val ctx: Context, private val dao: FocusDao, private v
         set(FocusState())
     }
 
+    /** Drops the session without saving it (used when a restore replaces the data it belongs to). */
+    @Synchronized
+    fun abandon() {
+        if (!flow.value.active) return
+        cancelAll()
+        set(FocusState())
+    }
+
     /** Skips to the next phase (focus -> break, break -> focus). */
     @Synchronized
     fun skip() {

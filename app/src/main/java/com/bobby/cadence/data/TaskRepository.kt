@@ -405,25 +405,48 @@ class TaskRepository(
      * Returns the number of tasks imported, [IMPORT_INVALID] for a file that is not a Cadence backup,
      * or [IMPORT_TOO_NEW] for one written by a newer version of the app.
      */
+    /** Writes everything on the phone to a private file, replacing the previous copy. True when it was written in full. */
+    private suspend fun saveSafetyCopy(): Boolean = try {
+        val json = exportJson()
+        val tmp = java.io.File(ctx.filesDir, SAFETY_FILE + ".tmp")
+        tmp.writeText(json)
+        val out = java.io.File(ctx.filesDir, SAFETY_FILE)
+        tmp.renameTo(out) && out.length() > 0L
+    } catch (e: Exception) {
+        false
+    }
+
     suspend fun importJson(text: String): Int {
         val backup = when (val p = BackupManager.parse(text)) {
             is BackupManager.Parsed.Ok -> p.backup
             BackupManager.Parsed.TooNew -> return IMPORT_TOO_NEW
             BackupManager.Parsed.Invalid -> return IMPORT_INVALID
         }
+        // a copy of what is on the phone now, so a wrong restore can be taken back (Settings, Data). No copy, no restore.
+        if (!saveSafetyCopy()) return IMPORT_FAILED
         for (t in dao.getAll()) {
             scheduler.cancel(t.id)
             Notifier.dismiss(ctx, t.id)
         }
-        dao.deleteAll()
-        dao.insertAll(backup.tasks)
-        // files from before projects existed carry none: keep the ones on the phone
-        backup.projects?.let { projectDao.deleteAll(); projectDao.insertAll(it) }
-        backup.subtasks?.let { subtaskDao.deleteAll(); subtaskDao.insertAll(it) }
-        // version 1 files carry no sessions or settings: keep what is on the phone
-        backup.sessions?.let { focusDao.deleteAll(); focusDao.insertAll(it) }
-        // files from before habits existed carry none: keep the ones on the phone
-        backup.habits?.let { habitRepo?.replaceAll(it, backup.habitLogs.orEmpty()) }
+        // a running focus timer belongs to the old data
+        (ctx.applicationContext as? com.bobby.cadence.CadenceApp)?.focus?.abandon()
+        try {
+            // all of it or none of it: a failure half way leaves the phone exactly as it was
+            atomically {
+                dao.deleteAll()
+                dao.insertAll(backup.tasks)
+                // files from before projects existed carry none: keep the ones on the phone
+                backup.projects?.let { projectDao.deleteAll(); projectDao.insertAll(it) }
+                backup.subtasks?.let { subtaskDao.deleteAll(); subtaskDao.insertAll(it) }
+                // version 1 files carry no sessions or settings: keep what is on the phone
+                backup.sessions?.let { focusDao.deleteAll(); focusDao.insertAll(it) }
+                // files from before habits existed carry none: keep the ones on the phone
+                backup.habits?.let { habitRepo?.replaceAll(it, backup.habitLogs.orEmpty()) }
+            }
+        } catch (e: Exception) {
+            rescheduleAll()
+            return IMPORT_FAILED
+        }
         backup.settings?.let { o -> prefs.update { BackupManager.applySettings(it, o) } }
         rescheduleAll()
         return backup.tasks.size
@@ -467,5 +490,9 @@ class TaskRepository(
     companion object {
         const val IMPORT_INVALID = -1
         const val IMPORT_TOO_NEW = -2
+        /** the restore did not happen and nothing was changed */
+        const val IMPORT_FAILED = -3
+        /** the copy of the phone's data taken just before the last restore, in the app's private files */
+        const val SAFETY_FILE = "before-last-restore.json"
     }
 }

@@ -44,13 +44,21 @@ object BackupFolder {
     }
 
     /** Saves today's backup (replacing one from earlier today) and keeps only the newest [keep] files. */
-    fun write(ctx: Context, tree: Uri, json: String, keep: Int = 5): Boolean {
+    fun write(ctx: Context, tree: Uri, json: String, keep: Int = 7): Boolean {
         return try {
             val name = PREFIX + LocalDate.now() + SUFFIX
-            children(ctx, tree).filter { it.name == name }.forEach { delete(ctx, tree, it) }
+            // today's earlier file is only removed after the new one is fully written, so a failed write loses nothing
+            val earlier = children(ctx, tree).filter { it.name == name }
+            val bytes = json.toByteArray()
             val doc = DocumentsContract.createDocument(ctx.contentResolver, rootDoc(tree), "application/json", name) ?: return false
-            val written = ctx.contentResolver.openOutputStream(doc, "wt")?.use { it.write(json.toByteArray()); true } ?: false
-            if (!written) return false
+            val written = ctx.contentResolver.openOutputStream(doc, "wt")?.use { it.write(bytes); true } ?: false
+            if (!written) {
+                try { DocumentsContract.deleteDocument(ctx.contentResolver, doc) } catch (e: Exception) { }
+                return false
+            }
+            earlier.forEach { delete(ctx, tree, it) }
+            // the new file may have been given a "(1)" name while the old one existed: put the plain name back when the folder allows
+            try { DocumentsContract.renameDocument(ctx.contentResolver, doc, name) } catch (e: Exception) { }
             children(ctx, tree)
                 .filter { it.name.startsWith(PREFIX) && it.name.endsWith(SUFFIX) }
                 .sortedByDescending { it.name }
