@@ -57,6 +57,7 @@ class CadenceApp : Application() {
     override fun onCreate() {
         super.onCreate()
         prefs = Prefs(this)
+        com.bobby.cadence.data.Diagnostics.init(this)
         db = AppDatabase.build(this)
         scheduler = ReminderScheduler(this, prefs)
         repo = TaskRepository(this, db.taskDao(), scheduler, prefs, db.focusDao(), db.projectDao(), db.subtaskDao())

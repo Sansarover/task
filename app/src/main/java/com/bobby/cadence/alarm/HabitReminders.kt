@@ -48,6 +48,7 @@ object HabitReminders {
             val show = PendingIntent.getActivity(ctx, 0, Intent(ctx, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
             am.setAlarmClock(AlarmManager.AlarmClockInfo(at, show), pending(ctx, h.id, ACTION_FIRE))
         } catch (e: Exception) {
+            com.bobby.cadence.data.Diagnostics.problem("setting a habit reminder", e)
         }
     }
 

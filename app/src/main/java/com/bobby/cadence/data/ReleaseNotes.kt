@@ -11,6 +11,22 @@ object ReleaseNotes {
 
     val all: List<Entry> = listOf(
         Entry(
+            "4.7.0", "Steadier reminders and a live countdown",
+            new = listOf(
+                "Urgent tasks can show a live countdown before they are due. Settings, Reminders, Live countdown. On Android 16 it can pin to the status bar like a Live Update; the Focus timer can too.",
+                "Settings, Data has Undo last restore. Every restore first keeps a copy of what was on your phone.",
+            ),
+            fixes = listOf(
+                "Tapping Done on a notification and in the app at the same moment can no longer make two copies of a repeating task.",
+                "A finished task can no longer be snoozed, and a second Undo does nothing.",
+                "A reminder that arrives twice, or for a time the task no longer has, is not shown again.",
+                "Tasks due on the 29th, 30th or 31st stay there after a short month. A Feb 29 yearly task returns on Feb 29.",
+                "A restore either completes or leaves everything as it was. Backups to your folder never lose the day's file if a write fails, and keep the last 7.",
+                "After a restart, a running focus timer is paused so you can resume or end it, instead of being credited for the time the phone was off.",
+                "Weekly habit reminders follow your week-start setting.",
+            ),
+        ),
+        Entry(
             "4.6.2", "Better reminders and a Countdown for every tag",
             new = listOf(
                 "New tasks can get several reminders at once, for example 20 minutes before and at the time. Tick them in Settings, Reminders.",

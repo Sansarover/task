@@ -2,6 +2,17 @@
 
 Notable changes. Newest first. Versions follow [semantic versioning](https://semver.org): a change to the data format or a removed feature is a major version, a new feature is minor, a fix is patch.
 
+## 4.7.0 (unreleased)
+Reliability work from the product spec (P0), plus issue #26.
+- Completion is decided by the stored row (conditional UPDATE) and written with its follow-up in one transaction (R01); snooze and reopen are conditional too.
+- Reminders: duplicate or stale alarms are dropped and the right ones re-armed (R02). New opt-in live countdown for High priority tasks with a time (`liveCountdownMin`), and the Focus and countdown notifications ask for Android 16 Live Update promotion via `android.requestPromotedOngoing` (manifest permission `POST_PROMOTED_NOTIFICATIONS`). Unverified on a device.
+- Repeats on the 29th to 31st keep their day, and a Feb 29 series returns in leap years (R03).
+- Habit reminders use the saved week start and the real done state (R04).
+- Focus timer is paused after a real reboot instead of being credited (R05).
+- Restore takes a private safety copy first, runs in one transaction, drops a running timer, and Settings, Data can undo it; backup files are written before the old one is removed, newest 7 kept (R06).
+- Room schema export on, test dependencies (Robolectric) added; new tests for recurrence, completion, reminder firing, habits, restore and timers (R07).
+- Failures that were swallowed silently are noted in Settings, About, Recent activity (R08, first step).
+
 ## 4.6.2 (2026-12-17)
 - Habits (issue #25): the reminder notification was cancelled by the very code that rescheduled the next one (`HabitReminders.schedule` called `cancel`, which also dismissed), so it vanished as soon as it rang. `schedule` now only replaces the alarm; the notification stays until Done, the habit is complete, or the reminder is turned off. The edit form says "First reminder at", lists the ring times (`HabitLogic.reminderTimes`) and the next one, and "Repeat through the day" starts at 9:00 to 21:00 when the window is narrow.
 - Reminders (issue #24): new tasks can get several default reminders (`defaultReminders`, a list; the old single `defaultReminder` in settings and backups is still read). Settings, Reminders, "Reminders for new tasks" is a tick list with Custom.

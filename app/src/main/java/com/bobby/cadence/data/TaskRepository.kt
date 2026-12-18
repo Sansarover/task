@@ -344,6 +344,7 @@ class TaskRepository(
         try {
             Notifier.show(ctx, current, idx, prefs.state.value.snoozeMin)
         } catch (e: Exception) {
+            com.bobby.cadence.data.Diagnostics.problem("showing a reminder", e)
         }
         if (current.priority >= 2 && prefs.state.value.priorityOverlay) {
             try {

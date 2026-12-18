@@ -17,7 +17,8 @@ internal fun BroadcastReceiver.runAsync(block: suspend () -> Unit) {
         try {
             block()
         } catch (e: Exception) {
-            // a failing reminder must never crash the process
+            // a failing reminder must never crash the process; the problem is noted in Settings, About, Recent activity
+            com.bobby.cadence.data.Diagnostics.problem("a background action", e)
         } finally {
             pending.finish()
         }

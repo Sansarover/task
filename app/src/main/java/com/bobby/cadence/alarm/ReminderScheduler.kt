@@ -128,7 +128,8 @@ class ReminderScheduler(private val ctx: Context, private val prefs: Prefs) {
             try {
                 am.setAlarmClock(AlarmManager.AlarmClockInfo(millis, showIntent()), fireIntent(t.id, idx, millis))
             } catch (e: Exception) {
-                // never let a scheduling problem crash the app
+                // never let a scheduling problem crash the app, but do not hide it either
+                com.bobby.cadence.data.Diagnostics.problem("setting a reminder", e)
             }
         }
     }
