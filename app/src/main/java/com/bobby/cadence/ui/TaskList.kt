@@ -270,7 +270,9 @@ private fun TimelineRow(
     val tickScope = rememberCoroutineScope()
     LaunchedEffect(task.completed) { ticking = false; if (!task.completed) strike.snapTo(0f) }
     val struck = task.completed || ticking
-    val timesStruck by remember { androidx.compose.runtime.derivedStateOf { task.completed || strike.value > 0.5f } }
+    // keyed on completed: a bare remember would capture the first `task` and keep the line after an undo
+    val completedNow = task.completed
+    val timesStruck by remember(completedNow) { androidx.compose.runtime.derivedStateOf { completedNow || strike.value > 0.5f } }
     var titleLayout by remember { mutableStateOf<androidx.compose.ui.text.TextLayoutResult?>(null) }
     val titleLine = C.Faint
 

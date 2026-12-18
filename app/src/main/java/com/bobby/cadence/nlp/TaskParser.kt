@@ -118,6 +118,8 @@ private object Rx {
     val weekdays = r("\\b$REPEAT_PREFIX(?:$EVERY\\s+(?:week\\s*day|work\\s*day|business\\s+day)s?|week\\s*days|work\\s*days)\\b")
     val weekends = r("\\b$REPEAT_PREFIX(?:$EVERY\\s+weekends?|weekends)\\b")
     val pluralDays = r("\\b(?:$EVERY\\s+)?(mondays|tuesdays|wednesdays|thursdays|fridays|saturdays|sundays)\\b")
+    // "3 days a week", "twice a week", "4x per week", "weekly 3 days": N evenly spread weekdays
+    val perWeek = r("\\b(?:(\\d)\\s*(?:times?|x|days?)\\s*(?:a|per|each|/)\\s*week|(once|twice)\\s*(?:a|per|each)\\s*week|weekly\\s+(\\d)\\s*(?:times|x|days?))\\b")
     val everyUnit = r("\\b$REPEAT_PREFIX$EVERY\\s+(?:(\\d{1,3}|other|second|third)\\s+)?(days?|weeks?|months?|years?|fortnights?)\\b")
     // "the weekly report" is a noun phrase, not a repeat
     val adverb = r("\\b$REPEAT_PREFIX(?<!\\b(?:the|a|an|my|our|your|this|that|his|her|their)\\s)(daily|everyday|weekly|monthly|yearly|annually|biweekly|fortnightly|bimonthly|quarterly)\\b")
@@ -424,6 +426,20 @@ class TaskParser(private val clock: () -> LocalDateTime = { LocalDateTime.now() 
                 } ||
                 tryRec(Rx.pluralDays) { m ->
                     Recurrence(unit = RepeatUnit.WEEK, weekDays = setOf(dowOf(m.groupValues[1])))
+                } ||
+                tryRec(Rx.perWeek) { m ->
+                    val word = m.groupValues[2].lowercase(Locale.ROOT)
+                    val n = when (word) { "once" -> 1; "twice" -> 2; else -> (m.groupValues[1].ifBlank { m.groupValues[3] }).toIntOrNull() ?: 0 }
+                    if (n !in 1..7) null
+                    else if (n == 7) Recurrence(unit = RepeatUnit.DAY)
+                    else {
+                        val d = DayOfWeek.values()
+                        val pick = when (n) {
+                            1 -> listOf(0); 2 -> listOf(0, 3); 3 -> listOf(0, 2, 4); 4 -> listOf(0, 1, 3, 4)
+                            5 -> listOf(0, 1, 2, 3, 4); else -> listOf(0, 1, 2, 3, 4, 5)
+                        }
+                        Recurrence(unit = RepeatUnit.WEEK, weekDays = pick.map { d[it] }.toSet())
+                    }
                 } ||
                 tryRec(Rx.everyUnit) { m ->
                     val iv = m.groupValues[1].lowercase(Locale.ROOT)

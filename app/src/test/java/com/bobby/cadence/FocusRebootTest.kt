@@ -42,6 +42,25 @@ class FocusRebootTest {
         assertEquals(25 * 60_000L, s.plannedMs)
     }
 
+    @Test fun timeRunBeforeTheRebootIsKept() {
+        engine.start(mode = 2, tag = "", taskId = 0L, taskTitle = "", minutes = 15)
+        val seg = engine.state.value.segStart
+        engine.onBoot(rebooted = true, bootWall = seg + 30_000L)
+        val s = engine.state.value
+        assertFalse(s.running)
+        assertEquals(30_000L, s.elapsedBefore)
+        assertEquals(15 * 60_000L - 30_000L, s.remaining(seg + 30_000L + 5_000L) + 5_000L)
+    }
+
+    @Test fun aLongGapNeverFinishesTheBlock() {
+        engine.start(mode = 2, tag = "", taskId = 0L, taskTitle = "", minutes = 15)
+        val seg = engine.state.value.segStart
+        engine.onBoot(rebooted = true, bootWall = seg + 3_600_000L)
+        val s = engine.state.value
+        assertTrue(s.active)
+        assertEquals(15 * 60_000L - 1_000L, s.elapsedBefore)
+    }
+
     @Test fun aRestartOfTheAppDoesNotPauseARunningTimer() {
         engine.start(mode = 1, tag = "", taskId = 0L, taskTitle = "")
         engine.onBoot()

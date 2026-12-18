@@ -8,7 +8,9 @@ Reliability work from the product spec (P0), plus issue #26.
 - Reminders: duplicate or stale alarms are dropped and the right ones re-armed (R02). New opt-in live countdown for High priority tasks with a time (`liveCountdownMin`), and the Focus and countdown notifications ask for Android 16 Live Update promotion via `android.requestPromotedOngoing` (manifest permission `POST_PROMOTED_NOTIFICATIONS`). Unverified on a device.
 - Repeats on the 29th to 31st keep their day, and a Feb 29 series returns in leap years (R03).
 - Habit reminders use the saved week start and the real done state (R04).
-- Focus timer is paused after a real reboot instead of being credited (R05).
+- Focus timer is paused after a real reboot with the time it had run kept (boot time minus segment start, capped 1 s before the end) (R05).
+- Parser: "N days/times a week", "twice a week", "weekly N days" give N spread weekdays.
+- Task row: date/time strikethrough keyed on the current completed state (a bare `remember` had captured the first value). About rows evened.
 - Restore takes a private safety copy first, runs in one transaction, drops a running timer, and Settings, Data can undo it; backup files are written before the old one is removed, newest 7 kept (R06).
 - Room schema export on, test dependencies (Robolectric) added; new tests for recurrence, completion, reminder firing, habits, restore and timers (R07).
 - Failures that were swallowed silently are noted in Settings, About, Recent activity (R08, first step).

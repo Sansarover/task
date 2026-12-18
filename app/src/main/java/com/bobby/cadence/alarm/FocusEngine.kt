@@ -194,11 +194,16 @@ class FocusEngine(private val ctx: Context, private val dao: FocusDao, private v
      * finished or credited: it keeps the time it had counted when it last started or paused, and the person resumes or ends it.
      */
     @Synchronized
-    fun onBoot(rebooted: Boolean = false) {
+    fun onBoot(rebooted: Boolean = false, bootWall: Long = System.currentTimeMillis() - android.os.SystemClock.elapsedRealtime()) {
         val s = flow.value
         if (!s.active) return
         if (rebooted && s.running) {
-            set(s.copy(elapsedBefore = s.elapsedBefore.coerceAtMost(s.plannedMs.takeIf { it > 0L } ?: Long.MAX_VALUE), segStart = 0L))
+            // credit the stretch that ran before the phone went down (up to when it started again), then pause;
+            // the time the phone spent switched off is counted too, since nothing records the exact shutdown.
+            // A timed block never finishes by itself this way: it keeps at least one second to run.
+            val ran = (bootWall - s.segStart).coerceAtLeast(0L)
+            val cap = if (s.plannedMs > 0L) (s.plannedMs - 1_000L).coerceAtLeast(0L) else Long.MAX_VALUE
+            set(s.copy(elapsedBefore = (s.elapsedBefore + ran).coerceAtMost(cap), segStart = 0L))
             return
         }
         if (s.timed && s.running && s.remaining(System.currentTimeMillis()) <= 0L) { if (s.mode == 2) finishCountdown(s) else advance(natural = true) }

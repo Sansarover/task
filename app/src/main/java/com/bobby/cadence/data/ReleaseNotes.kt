@@ -14,6 +14,7 @@ object ReleaseNotes {
             "4.7.0", "Steadier reminders and a live countdown",
             new = listOf(
                 "Urgent tasks can show a live countdown before they are due. Settings, Reminders, Live countdown. On Android 16 it can pin to the status bar like a Live Update; the Focus timer can too.",
+                "Typing \"3 days a week\", \"twice a week\" or \"weekly 3 days\" sets a repeat on that many evenly spread weekdays (for example 3 gives Mon, Wed, Fri). You can change the days afterwards.",
                 "Settings, Data has Undo last restore. Every restore first keeps a copy of what was on your phone.",
             ),
             fixes = listOf(
@@ -22,7 +23,9 @@ object ReleaseNotes {
                 "A reminder that arrives twice, or for a time the task no longer has, is not shown again.",
                 "Tasks due on the 29th, 30th or 31st stay there after a short month. A Feb 29 yearly task returns on Feb 29.",
                 "A restore either completes or leaves everything as it was. Backups to your folder never lose the day's file if a write fails, and keep the last 7.",
-                "After a restart, a running focus timer is paused so you can resume or end it, instead of being credited for the time the phone was off.",
+                "After a restart, a running focus timer is paused with the time it had already run kept, so you can resume or end it. Time while the phone was off counts, but never past the end of the block.",
+                "Undoing a completed task no longer leaves its date and time crossed out.",
+                "Settings, About rows are even: a title with one short line under it.",
                 "Weekly habit reminders follow your week-start setting.",
             ),
         ),

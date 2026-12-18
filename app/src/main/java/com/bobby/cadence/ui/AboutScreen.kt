@@ -95,18 +95,19 @@ fun AboutPage(back: () -> Unit, onOpen: (SPage) -> Unit) {
             row { Principle("Yours, and only yours", "Everything lives on your phone. No ads, no tracking, no network. Back it up whenever you like, take it anywhere.") }
         }
 
+        // every row: a title and one short line under it, nothing on the right, so the rows line up evenly
         SGroup(title = "Project") {
-            row { NavRow("Source code on GitHub", "bobby-99/cadence") { openUrl(ctx, REPO_URL) } }
-            row { NavRow("Report a problem or suggest something") { openUrl(ctx, "$REPO_URL/issues/new/choose") } }
-            row { NavRow("Email us", CONTACT_EMAIL) { mailUs(ctx) } }
-            row { NavRow("Check for updates", "Releases page", "Cadence never goes online by itself. Compare the newest version there with ${appVersion(ctx)}.") { openUrl(ctx, "$REPO_URL/releases/latest") } }
-            row { NavRow("Release notes", "") { openUrl(ctx, "$REPO_URL/releases") } }
-            row { NavRow("Recent activity", "Done, reopened, skipped, deleted", "A private list on this phone of what finished or changed a task, and from where: the app, a notification button, the widget.") { showLog = true } }
-            row { NavRow("Licence", "PolyForm Noncommercial") { openUrl(ctx, "$REPO_URL/blob/main/LICENSE") } }
+            row { NavRow("Source code", hint = "github.com/bobby-99/cadence") { openUrl(ctx, REPO_URL) } }
+            row { NavRow("Report a problem or suggest something", hint = "Opens a new issue on GitHub") { openUrl(ctx, "$REPO_URL/issues/new/choose") } }
+            row { NavRow("Email us", hint = CONTACT_EMAIL) { mailUs(ctx) } }
+            row { NavRow("Check for updates", hint = "You have ${appVersion(ctx)}. Opens the releases page") { openUrl(ctx, "$REPO_URL/releases/latest") } }
+            row { NavRow("Release notes", hint = "What changed in each version") { openUrl(ctx, "$REPO_URL/releases") } }
+            row { NavRow("Recent activity", hint = "A private list on this phone of what changed your tasks") { showLog = true } }
+            row { NavRow("Licence", hint = "PolyForm Noncommercial") { openUrl(ctx, "$REPO_URL/blob/main/LICENSE") } }
         }
 
         SGroup(title = "Credits") {
-            row { NavRow("Built with", "Libraries and licences") { onOpen(SPage.BUILT_WITH) } }
+            row { NavRow("Built with", hint = "Libraries and licences") { onOpen(SPage.BUILT_WITH) } }
         }
 
         Text(
