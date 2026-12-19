@@ -8,7 +8,6 @@ import com.bobby.cadence.data.AppDatabase
 import com.bobby.cadence.data.Prefs
 import kotlinx.coroutines.runBlocking
 import org.junit.After
-import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Before
 import org.junit.Test
