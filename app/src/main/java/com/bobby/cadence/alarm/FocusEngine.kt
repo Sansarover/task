@@ -360,7 +360,7 @@ class FocusEngine(private val ctx: Context, private val dao: FocusDao, private v
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setContentIntent(openIntent())
         if (s.mode == 1) {
-            b.setContentTitle(if (s.running) "Focus · freestyle\u2003\u2003" else "Focus · paused")
+            b.setContentTitle(if (s.running) "Focus · freestyle\u2002" else "Focus · paused")
             b.setContentText(sub.ifBlank { "Counting up" })
             if (s.running) b.setUsesChronometer(true).setWhen(now - s.elapsed(now)).setShowWhen(true)
             else b.setContentText((if (sub.isBlank()) "" else "$sub · ") + mmss(s.elapsed(now)))
@@ -370,7 +370,7 @@ class FocusEngine(private val ctx: Context, private val dao: FocusDao, private v
             val name = if (s.mode == 2) "Countdown" else phaseName(s.phase)
             when {
                 s.running -> {
-                    b.setContentTitle(name + "\u2003\u2003")
+                    b.setContentTitle(name + "\u2002")
                     b.setContentText(sub.ifBlank { "Stay with it" })
                     b.setUsesChronometer(true).setChronometerCountDown(true).setWhen(now + s.remaining(now)).setShowWhen(true)
                     b.addAction(btn("Pause", ACTION_TOGGLE, 1))
