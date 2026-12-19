@@ -26,7 +26,12 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import android.content.Context
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.SheetValue
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -311,10 +316,27 @@ fun EditorSheet(
     calendarGranted: Boolean = true,
     onRequestCalendar: () -> Unit = {},
 ) {
-    val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    var d by remember { mutableStateOf(initial) }
-    var subs by remember { mutableStateOf(storedSubtasks.map { com.bobby.cadence.data.SubDraft(it.uuid, it.title, it.done) }) }
+    val ctx = LocalContext.current
+    val isNew0 = initial.base == null
+    // a half-typed new task survives an accidental close: its title and notes are kept until it is saved or discarded
+    val restored = remember { if (isNew0 && !initial.isEvent && initial.title.isBlank()) EditorDraft.load(ctx) else null }
+    var d by remember { mutableStateOf(if (restored != null) initial.copy(title = restored.first, notes = restored.second) else initial) }
+    val initialSubs = remember { storedSubtasks.map { com.bobby.cadence.data.SubDraft(it.uuid, it.title, it.done) } }
+    var subs by remember { mutableStateOf(initialSubs) }
     var newSub by remember { mutableStateOf("") }
+    val dirty = d != initial || subs != initialSubs || newSub.isNotBlank()
+    val dirtyNow = rememberUpdatedState(dirty)
+    var confirmDiscard by remember { mutableStateOf(false) }
+    val sheet = rememberModalBottomSheetState(
+        skipPartiallyExpanded = true,
+        confirmValueChange = { it != SheetValue.Hidden || !dirtyNow.value },
+    )
+    androidx.compose.runtime.LaunchedEffect(d.title, d.notes) {
+        if (isNew0 && !d.isEvent) EditorDraft.save(ctx, d.title, d.notes)
+    }
+    var moreOpen by remember {
+        mutableStateOf(initial.rule != null || initial.durationMin != null || initial.projectUuid != null || initial.addToCalendar || storedSubtasks.isNotEmpty() || initial.isEvent)
+    }
     var pickDate by remember { mutableStateOf(false) }
     var pickTime by remember { mutableStateOf(false) }
     var customOffset by remember { mutableStateOf(false) }
@@ -340,9 +362,9 @@ fun EditorSheet(
             bits += Fmt.time(p.time, is24)
         }
         if (p.priority != null) { nd = nd.copy(priority = p.priority); bits += priorityLabel(p.priority) }
-        if (p.recurrence != null) { nd = nd.copy(rule = p.recurrence, date = nd.date ?: today); bits += p.recurrence.describe(); showRepeat = true }
+        if (p.recurrence != null) { nd = nd.copy(rule = p.recurrence, date = nd.date ?: today); bits += p.recurrence.describe(); showRepeat = true; moreOpen = true }
         if (p.reminders != null) { nd = nd.copy(reminders = p.reminders); bits += "reminders" }
-        if (p.durationMin != null) { nd = nd.copy(durationMin = p.durationMin); bits += durText(p.durationMin * 60) }
+        if (p.durationMin != null) { nd = nd.copy(durationMin = p.durationMin); bits += durText(p.durationMin * 60); moreOpen = true }
         if (bits.isEmpty()) {
             nlMsg = "Nothing I recognise in that. Try \"friday 5pm\", \"tomorrow\", \"!!\" or \"every mon\"."
         } else {
@@ -354,7 +376,7 @@ fun EditorSheet(
     val isNew = initial.base == null
 
     ModalBottomSheet(
-        onDismissRequest = onDismiss,
+        onDismissRequest = { if (dirty) confirmDiscard = true else onDismiss() },
         sheetState = sheet,
         containerColor = C.Surface,
         shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
@@ -362,13 +384,25 @@ fun EditorSheet(
             Box(Modifier.padding(top = 12.dp, bottom = 4.dp).size(width = 36.dp, height = 4.dp).clip(CircleShape).background(C.SurfaceTop))
         },
     ) {
+        Column(Modifier.fillMaxWidth().imePadding().navigationBarsPadding()) {
         Column(
-            Modifier.fillMaxWidth().imePadding().navigationBarsPadding()
+            Modifier.weight(1f, fill = false)
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 18.dp).padding(bottom = 16.dp),
+                .padding(horizontal = 18.dp).padding(bottom = 8.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             Text(if (d.isEvent) (if (isNew) "New event" else "Edit event") else if (isNew) "New task" else "Edit task", color = C.Dim, style = MaterialTheme.typography.labelMedium)
+            if (restored != null && d.title == restored.first) Text("Draft restored", color = C.Faint, style = MaterialTheme.typography.bodySmall)
+            if (!isNew) {
+                val changed = listOfNotNull(
+                    if (d.title != initial.title) "title" else null, if (d.notes != initial.notes) "notes" else null,
+                    if (d.date != initial.date) "date" else null, if (d.time != initial.time) "time" else null,
+                    if (d.reminders != initial.reminders) "reminders" else null, if (d.priority != initial.priority) "priority" else null,
+                    if (d.rule != initial.rule) "repeat" else null, if (d.durationMin != initial.durationMin) "length" else null,
+                    if (d.projectUuid != initial.projectUuid) "project" else null, if (d.addToCalendar != initial.addToCalendar) "calendar" else null,
+                )
+                if (changed.isNotEmpty()) Text("Changed: " + changed.joinToString(", "), color = C.Accent, style = MaterialTheme.typography.bodySmall)
+            }
 
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Box(
@@ -438,6 +472,7 @@ fun EditorSheet(
                     onClick = { if (d.date == null) d = d.copy(date = today); pickTime = true },
                     trailing = { if (d.time != null) ClearX { d = d.copy(time = null) } },
                 )
+                if (moreOpen) {
                 PropDivider()
                 PropRow(Glyph.REPEAT, "Repeat", d.rule?.describe() ?: "Never", d.rule != null,
                     onClick = null,
@@ -466,6 +501,7 @@ fun EditorSheet(
                         }
                     }
                 }
+                }
                 PropDivider()
                 PropRow(
                     Glyph.BELL, "Reminders",
@@ -490,6 +526,7 @@ fun EditorSheet(
                         Text("No time set, so reminders count from your default reminder time.", color = C.Faint, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 6.dp))
                     }
                 }
+                if (moreOpen) {
                 PropDivider()
                 PropRow(
                     Glyph.TIMER, "Takes about", d.durationMin?.let { durText(it * 60) } ?: "Not set", d.durationMin != null,
@@ -504,6 +541,7 @@ fun EditorSheet(
                         MiniChip("+ Custom", false) { customLength = true }
                     }
                     if (d.durationMin != null) Text("Used for calendar blocks and as the length of a focus session.", color = C.Faint, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 6.dp))
+                }
                 }
             }
 
@@ -530,7 +568,7 @@ fun EditorSheet(
                         }
                     }
                 })
-                if (!d.isEvent) {
+                if (!d.isEvent && moreOpen) {
                     PropDivider()
                     val cur = projects.firstOrNull { it.uuid == d.projectUuid }
                     PropRow(
@@ -547,6 +585,7 @@ fun EditorSheet(
                         }
                     }
                 }
+                if (moreOpen) {
                 PropDivider()
                 PropRow(
                     Glyph.SHARE, "Add to phone calendar",
@@ -560,9 +599,18 @@ fun EditorSheet(
                         }
                     },
                 )
+                }
             }
 
-            if (!d.isEvent && d.projectUuid != null && d.rule == null) {
+            if (!moreOpen) {
+                Text(
+                    "More options: repeat, length, project, phone calendar",
+                    color = C.Accent, style = MaterialTheme.typography.labelLarge,
+                    modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).tap { moreOpen = true }.padding(vertical = 12.dp, horizontal = 4.dp),
+                )
+            }
+
+            if (!d.isEvent && moreOpen && d.projectUuid != null && d.rule == null) {
                 Field("Steps") {
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         subs.forEachIndexed { i, sd ->
@@ -606,6 +654,9 @@ fun EditorSheet(
                 }
             }
 
+        }
+        // the buttons stay in view above the keyboard while the form scrolls
+        Box(Modifier.fillMaxWidth().padding(horizontal = 18.dp).padding(top = 8.dp, bottom = 12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 if (onDelete != null) {
                     Box(
@@ -613,12 +664,32 @@ fun EditorSheet(
                         contentAlignment = Alignment.Center,
                     ) { GlyphIcon(Glyph.TRASH, C.High, size = 22.dp) }
                 }
+                if (!isNew) {
+                    Text(
+                        "Duplicate", color = C.Dim, style = MaterialTheme.typography.labelLarge,
+                        modifier = Modifier.height(48.dp).clip(CircleShape).background(C.SurfaceHi)
+                            .tap {
+                                // a fresh task with the same content: nothing that says "done", no old date
+                                val keepDate = d.date?.takeIf { !it.isBefore(today) }
+                                onSave(
+                                    Draft(
+                                        title = d.title, notes = d.notes, date = keepDate, time = if (keepDate != null) d.time else null,
+                                        priority = d.priority, reminders = if (keepDate != null) d.reminders else emptyList(),
+                                        rule = if (keepDate != null) d.rule else null, durationMin = d.durationMin, isEvent = d.isEvent,
+                                        projectUuid = d.projectUuid,
+                                        subtasks = if (d.projectUuid != null && d.rule == null) subs.map { com.bobby.cadence.data.SubDraft(null, it.title, false) } else null,
+                                    ),
+                                )
+                            }.padding(horizontal = 18.dp).wrapContentHeight(Alignment.CenterVertically),
+                    )
+                }
                 Spacer(Modifier.weight(1f))
                 val ok = d.title.isNotBlank()
                 Box(
                     Modifier.height(48.dp).clip(CircleShape).accentFillIf(ok, CircleShape)
                         .tap(enabled = ok) {
                             val steps = if (d.projectUuid != null && d.rule == null) subs + listOfNotNull(if (newSub.isNotBlank()) com.bobby.cadence.data.SubDraft(null, newSub.trim()) else null) else emptyList()
+                            EditorDraft.clear(ctx)
                             onSave(d.copy(subtasks = steps))
                         }.padding(horizontal = 36.dp),
                     contentAlignment = Alignment.Center,
@@ -627,8 +698,25 @@ fun EditorSheet(
                 }
             }
         }
+        }
     }
 
+    if (confirmDiscard) AlertDialog(
+        onDismissRequest = { confirmDiscard = false },
+        containerColor = C.SurfaceHi,
+        title = { Text(if (isNew) "Keep this as a draft?" else "Discard your changes?", color = C.Text) },
+        text = { Text(if (isNew) "The title and notes will be here next time you add a task." else "This task has changes that are not saved.", color = C.Dim) },
+        confirmButton = {
+            TextButton(onClick = { confirmDiscard = false; if (isNew && !d.isEvent) EditorDraft.save(ctx, d.title, d.notes); onDismiss() }) {
+                Text(if (isNew) "Keep draft" else "Discard", color = if (isNew) C.Accent else C.High)
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = { confirmDiscard = false; if (isNew) { EditorDraft.clear(ctx); onDismiss() } }) {
+                Text(if (isNew) "Discard" else "Keep editing", color = C.Dim)
+            }
+        },
+    )
     if (pickDate) DatePickDialog(d.date, onDismiss = { pickDate = false }) { picked -> d = d.copy(date = picked) }
     if (pickTime) TimePickDialog(d.time, is24, onDismiss = { pickTime = false }) { picked ->
         d = d.copy(time = picked, reminders = if (d.reminders.isEmpty() && defaultReminders.isNotEmpty() && isNew) defaultReminders else d.reminders)
@@ -752,4 +840,19 @@ internal fun CustomOffsetDialog(
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel", color = C.Dim) } },
     )
+}
+
+/** The title and notes of a new task that was not saved, kept on the phone only (P1 T04). */
+internal object EditorDraft {
+    private fun sp(ctx: Context) = ctx.getSharedPreferences("cadence_editor_draft", Context.MODE_PRIVATE)
+    fun save(ctx: Context, title: String, notes: String) {
+        if (title.isBlank() && notes.isBlank()) clear(ctx)
+        else sp(ctx).edit().putString("title", title).putString("notes", notes).apply()
+    }
+    fun load(ctx: Context): Pair<String, String>? {
+        val t = sp(ctx).getString("title", "").orEmpty()
+        val n = sp(ctx).getString("notes", "").orEmpty()
+        return if (t.isBlank() && n.isBlank()) null else t to n
+    }
+    fun clear(ctx: Context) { sp(ctx).edit().clear().apply() }
 }

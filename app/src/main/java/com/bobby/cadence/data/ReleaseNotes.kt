@@ -34,6 +34,8 @@ object ReleaseNotes {
                 "Settings, Permissions also shows when reminders were last re-armed, how many problems were noted, and has a Send a test reminder button.",
                 "Changing a habit's goal no longer rewrites its past: a day that met the old goal stays done, and one that fell short stays not done. Older marks keep using the current goal.",
                 "Habits: Skip today (in a habit's page) marks a day as skipped on purpose. It does not break the streak, is left out of the 30-day rate, and stops the reminder. The 15-week grid now tells missed (dark), skipped (grey) and not-planned days (outline) apart.",
+                "The task editor shows the essentials first (title, notes, date, time, reminders, priority); Repeat, length, project and phone calendar sit under More options, and open by themselves when they are set.",
+                "The Save button stays above the keyboard. Closing the editor with unsaved changes asks first; a new task's title and notes can be kept as a draft. Editing shows which fields you changed, and Duplicate makes a fresh copy (without the done state or a past date).",
                 "Weekly habit reminders follow your week-start setting.",
             ),
         ),
