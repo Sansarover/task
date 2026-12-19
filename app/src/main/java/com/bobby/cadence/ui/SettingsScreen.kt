@@ -947,6 +947,7 @@ private fun ReminderHealthGroup() {
     val fmt = java.time.format.DateTimeFormatter.ofPattern(if (is24) "EEE d MMM, HH:mm" else "EEE d MMM, h:mm a")
     fun show(ms: Long) = java.time.Instant.ofEpochMilli(ms).atZone(java.time.ZoneId.systemDefault()).format(fmt)
     val last = com.bobby.cadence.alarm.FiredLog.lastShown(ctx)
+    val problems = remember { com.bobby.cadence.data.Health.problemCount(ctx) }
     SGroup(
         title = "What Cadence has set",
         footer = "If the next reminder here is right but it does not show on time, the phone is holding it back: check the battery and autostart settings below.",
@@ -954,7 +955,6 @@ private fun ReminderHealthGroup() {
         row { InfoRow("Next reminder", if (!loaded) "Checking…" else next?.let { show(it) } ?: "None set") }
         row { InfoRow("Last one shown", last?.let { show(it) } ?: "None in the last 3 days") }
         row { InfoRow("Reminders last re-armed", com.bobby.cadence.data.Health.lastReconciled(ctx)?.let { show(it) } ?: "Not yet") }
-        val problems = remember { com.bobby.cadence.data.Health.problemCount(ctx) }
         row {
             InfoRow(
                 "Recent problems", if (problems == 0) "None" else "$problems, see About",
