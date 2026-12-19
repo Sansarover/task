@@ -148,4 +148,23 @@ class CompletionTest {
         repo.uncomplete(open)
         assertEquals(2, all().size)
     }
+
+    @Test fun skippingWithAStaleCopyAdvancesOnlyOnce() = runBlocking {
+        val id = repo.add(daily())
+        val stale = repo.get(id)!!
+        repo.skip(stale, today)
+        repo.skip(stale, today)
+        val t = repo.get(id)!!
+        assertEquals(today.plusDays(1).toEpochDay(), t.dueDate)
+        assertEquals(stale.occurrence + 1, t.occurrence)
+    }
+
+    @Test fun skippingAFinishedTaskChangesNothing() = runBlocking {
+        val id = repo.add(daily())
+        val stale = repo.get(id)!!
+        repo.complete(stale, today)
+        val before = all()
+        repo.skip(stale, today)
+        assertEquals(before.map { it.id to it.dueDate }, all().map { it.id to it.dueDate })
+    }
 }

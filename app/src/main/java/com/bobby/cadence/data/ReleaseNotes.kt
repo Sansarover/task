@@ -30,6 +30,8 @@ object ReleaseNotes {
                 "The live countdown and Focus timer no longer sit hard against the end of the title when the notification is expanded.",
                 "A focus session that was finished but could not be saved (the app was stopped at the wrong moment) is now kept and saved the next time Cadence starts.",
                 "A phone-calendar event that could not be written (for example the permission was missing at that moment) is remembered and added later, without you doing anything.",
+                "Skipping a repeat from a stale screen (a second tap, or after the task was finished) no longer moves it twice or overwrites a newer edit.",
+                "Settings, Permissions also shows when reminders were last re-armed, how many problems were noted, and has a Send a test reminder button.",
                 "Weekly habit reminders follow your week-start setting.",
             ),
         ),

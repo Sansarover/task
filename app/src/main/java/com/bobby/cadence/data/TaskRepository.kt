@@ -271,15 +271,25 @@ class TaskRepository(
 
     /** Moves a repeating task to its next date without logging it as done. */
     suspend fun skip(t: Task, today: LocalDate = LocalDate.now()) {
-        val rule = t.rule
-        val due = t.date
-        if (rule == null || due == null) return
-        val next = RecurrenceCalc.next(due, today, today, rule, t.occurrence)
-        if (next == null) {
-            complete(t, today)
-        } else {
-            update(t.copy(dueDate = next.toEpochDay(), occurrence = t.occurrence + 1, snoozedUntil = null))
+        // judged on the stored row: a stale copy (a second tap, or a task that was just finished or edited) never overwrites it
+        var moved: Task? = null
+        var finish: Task? = null
+        atomically {
+            val cur = dao.get(t.id) ?: return@atomically
+            if (cur.completed || cur.occurrence != t.occurrence) return@atomically
+            val rule = cur.rule
+            val due = cur.date
+            if (rule == null || due == null) return@atomically
+            val next = RecurrenceCalc.next(due, today, today, rule, cur.occurrence)
+            if (next == null) finish = cur
+            else {
+                val upd = cur.copy(dueDate = next.toEpochDay(), occurrence = cur.occurrence + 1, snoozedUntil = null)
+                dao.update(upd)
+                moved = upd
+            }
         }
+        finish?.let { complete(it, today) }
+        moved?.let { scheduler.schedule(it); pokeWidgets() }
     }
 
     /**
@@ -411,6 +421,7 @@ class TaskRepository(
         val s = prefs.state.value
         com.bobby.cadence.alarm.SummaryScheduler.schedule(ctx, s)
         BackupRunner.schedule(ctx, s)
+        com.bobby.cadence.data.Health.markReconciled(ctx)
     }
 
     suspend fun cleanup() {

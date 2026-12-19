@@ -17,3 +17,13 @@ object Diagnostics {
         ActivityLog.add(ctx, "Problem in $where: ${e.javaClass.simpleName}" + (e.message?.take(80)?.let { " ($it)" } ?: ""))
     }
 }
+
+/** When Cadence last re-armed every reminder from the stored tasks (app start, boot, the 30-minute check). */
+object Health {
+    private fun sp(ctx: Context) = ctx.getSharedPreferences("cadence_health", Context.MODE_PRIVATE)
+    fun markReconciled(ctx: Context) { sp(ctx).edit().putLong("reconciled", System.currentTimeMillis()).apply() }
+    fun lastReconciled(ctx: Context): Long? = sp(ctx).getLong("reconciled", 0L).takeIf { it > 0L }
+
+    /** How many "Problem in ..." lines the diary holds (it keeps the newest 80 lines). */
+    fun problemCount(ctx: Context): Int = ActivityLog.read(ctx).count { it.contains("Problem in ") }
+}

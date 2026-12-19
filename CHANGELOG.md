@@ -17,6 +17,7 @@ Reliability work from the product spec (P0), plus issue #26.
 - Focus sessions are queued in `cadence_focus` before the Room insert and flushed on app start and boot; duplicates are skipped; `abandon()` clears the queue (R05).
 - Calendar events that failed to write are queued in `cadence_calendar_retry` and retried from rescheduleAll (app start, boot, 30-minute worker); success, opt-out, completion or deletion removes them (R01).
 - Notification title ends with three no-break spaces so the system chronometer is not flush against it.
+- `skip()` is judged on the stored row in one transaction (stale copy dropped). Permissions: last re-arm time, problem count, test reminder (R08). Tests for skip races and DST/time-zone due times (R02/R03).
 - Failures that were swallowed silently are noted in Settings, About, Recent activity (R08, first step).
 
 ## 4.6.2 (2026-12-17)

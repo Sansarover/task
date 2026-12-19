@@ -953,6 +953,24 @@ private fun ReminderHealthGroup() {
     ) {
         row { InfoRow("Next reminder", if (!loaded) "Checking…" else next?.let { show(it) } ?: "None set") }
         row { InfoRow("Last one shown", last?.let { show(it) } ?: "None in the last 3 days") }
+        row { InfoRow("Reminders last re-armed", com.bobby.cadence.data.Health.lastReconciled(ctx)?.let { show(it) } ?: "Not yet") }
+        val problems = remember { com.bobby.cadence.data.Health.problemCount(ctx) }
+        row {
+            InfoRow(
+                "Recent problems", if (problems == 0) "None" else "$problems, see About",
+                valueColor = if (problems == 0) C.Dim else C.Danger,
+            )
+        }
+        row {
+            ActionRow("Send a test reminder", "Shows a reminder now. If you see it, notifications reach you; it does not prove a later alarm will.") {
+                val now = java.time.LocalDateTime.now()
+                val t = com.bobby.cadence.data.Task(
+                    id = 987_654L, title = "Test reminder", dueDate = now.toLocalDate().toEpochDay(), dueTime = now.hour * 60 + now.minute,
+                )
+                val snooze = (ctx.applicationContext as com.bobby.cadence.CadenceApp).prefs.state.value.snoozeMin
+                com.bobby.cadence.alarm.Notifier.show(ctx, t, 0, snooze)
+            }
+        }
     }
 }
 
