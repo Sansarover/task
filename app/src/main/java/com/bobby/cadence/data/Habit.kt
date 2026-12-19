@@ -58,6 +58,8 @@ data class HabitLog(
     /** epoch day */
     val day: Long,
     val count: Int,
+    /** The goal that applied when this day was logged; 0 = not recorded (older marks), so the current goal is used. */
+    val goal: Int = 0,
 )
 
 @Dao

@@ -18,6 +18,7 @@ Reliability work from the product spec (P0), plus issue #26.
 - Calendar events that failed to write are queued in `cadence_calendar_retry` and retried from rescheduleAll (app start, boot, 30-minute worker); success, opt-out, completion or deletion removes them (R01).
 - Notification title ends with three no-break spaces so the system chronometer is not flush against it.
 - `skip()` is judged on the stored row in one transaction (stale copy dropped). Permissions: last re-arm time, problem count, test reminder (R08). Tests for skip races and DST/time-zone due times (R02/R03).
+- Database version 10: `habit_logs.goal` (migration 9→10, default 0 = unknown). `HabitLogic.effective` keeps each day's verdict across goal edits (R04/H02). New workflow `migrations.yml` runs `MigrationTest` on an emulator (R07).
 - Failures that were swallowed silently are noted in Settings, About, Recent activity (R08, first step).
 
 ## 4.6.2 (2026-12-17)

@@ -49,7 +49,7 @@ object BackupManager {
             .put("projects", JSONArray().also { a -> projects.forEach { a.put(projectToJson(it)) } })
             .put("subtasks", JSONArray().also { a -> subtasks.forEach { a.put(subtaskToJson(it)) } })
             .put("habits", JSONArray().also { a -> habits.forEach { a.put(habitToJson(it)) } })
-            .put("habitLogs", JSONArray().also { a -> habitLogs.forEach { a.put(JSONObject().put("habitId", it.habitId).put("day", it.day).put("count", it.count)) } })
+            .put("habitLogs", JSONArray().also { a -> habitLogs.forEach { a.put(JSONObject().put("habitId", it.habitId).put("day", it.day).put("count", it.count).put("goal", it.goal)) } })
             .toString(2)
     }
 
@@ -68,7 +68,7 @@ object BackupManager {
             val subtasks = root.optJSONArray("subtasks")?.let { sa -> (0 until sa.length()).map { subtaskFromJson(sa.getJSONObject(it)) } }
             val habits = root.optJSONArray("habits")?.let { ha -> (0 until ha.length()).map { habitFromJson(ha.getJSONObject(it)) } }
             val habitLogs = root.optJSONArray("habitLogs")?.let { la ->
-                (0 until la.length()).map { la.getJSONObject(it).let { o -> HabitLog(o.optLong("habitId"), o.optLong("day"), o.optInt("count", 1)) } }
+                (0 until la.length()).map { la.getJSONObject(it).let { o -> HabitLog(o.optLong("habitId"), o.optLong("day"), o.optInt("count", 1), o.optInt("goal", 0)) } }
             }
             Parsed.Ok(Backup(tasks, sessions, root.optJSONObject("settings"), projects, subtasks, habits, habitLogs))
         }

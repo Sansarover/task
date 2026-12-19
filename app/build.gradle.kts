@@ -21,6 +21,12 @@ android {
         // CI passes these (-PappVersion / -PappCode); local builds fall back to 1.0
         versionCode = (project.findProperty("appCode") as String?)?.toIntOrNull() ?: 1
         versionName = (project.findProperty("appVersion") as String?) ?: "1.0"
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+    }
+
+    // the exported Room schemas are test assets, so a migration test can build the old database
+    sourceSets {
+        getByName("androidTest").assets.srcDir("$projectDir/schemas")
     }
 
     // Release signing comes from the environment (GitHub Actions secrets, or your shell), never from the repo.
@@ -95,4 +101,9 @@ dependencies {
     // a fake Android on the JVM, so the repository can be tested against a real (in-memory) Room database
     testImplementation("org.robolectric:robolectric:4.14.1")
     testImplementation("androidx.test:core:1.6.1")
+
+    // migration tests that run on an emulator (see .github/workflows/migrations.yml)
+    androidTestImplementation("androidx.room:room-testing:2.6.1")
+    androidTestImplementation("androidx.test.ext:junit:1.2.1")
+    androidTestImplementation("androidx.test:runner:1.6.2")
 }

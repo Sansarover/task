@@ -88,7 +88,7 @@ fun HabitsScreen(
     onDelete: (Habit) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val byHabit = remember(logs) { logs.groupBy { it.habitId }.mapValues { e -> e.value.associate { it.day to it.count } } }
+    val byHabit = remember(logs, habits) { HabitLogic.effectiveByHabit(habits, logs) }
     var detailId by remember { mutableStateOf<Long?>(null) }
     var editing by remember { mutableStateOf<Habit?>(null) }
     val detail = habits.firstOrNull { it.id == detailId }
@@ -781,7 +781,7 @@ fun HabitStrip(
     onOpen: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val byHabit = remember(logs) { logs.groupBy { it.habitId }.mapValues { e -> e.value.associate { it.day to it.count } } }
+    val byHabit = remember(logs, habits) { HabitLogic.effectiveByHabit(habits, logs) }
     val due = habits.filter { HabitLogic.dueToday(it, byHabit[it.id] ?: emptyMap(), today, mondayFirst) }
     if (due.isEmpty()) return
     Column(modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(C.Group).tap(onClick = onOpen).padding(vertical = 6.dp)) {

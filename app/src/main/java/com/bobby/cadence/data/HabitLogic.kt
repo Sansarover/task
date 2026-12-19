@@ -11,6 +11,23 @@ object HabitLogic {
     fun scheduledOn(h: Habit, day: LocalDate): Boolean =
         if (h.schedule == Habit.SOME_DAYS) (h.days shr (day.dayOfWeek.value - 1)) and 1 == 1 else true
 
+    /**
+     * The counts of a habit as the screens should judge them. A day keeps the verdict it had when it was logged: if the goal was
+     * later raised, a day that met the old goal still counts as done, and if it was lowered, a day that fell short still does not.
+     */
+    fun effective(h: Habit, logs: List<HabitLog>): Map<Long, Int> {
+        val now = goalOf(h)
+        return logs.associate { l ->
+            val then = if (l.goal > 0) l.goal else now
+            l.day to if (l.count >= then) maxOf(l.count, now) else minOf(l.count, (now - 1).coerceAtLeast(0))
+        }
+    }
+
+    fun effectiveByHabit(habits: List<Habit>, logs: List<HabitLog>): Map<Long, Map<Long, Int>> {
+        val byId = habits.associateBy { it.id }
+        return logs.groupBy { it.habitId }.mapValues { e -> byId[e.key]?.let { effective(it, e.value) } ?: e.value.associate { it.day to it.count } }
+    }
+
     fun goalOf(h: Habit): Int = if (h.kind == Habit.COUNT) h.goal.coerceAtLeast(1) else 1
 
     fun isDone(h: Habit, count: Int): Boolean = count >= goalOf(h)

@@ -1,0 +1,60 @@
+name: Migrations
+
+# Opens a real older database on an emulator and migrates it. Slower than CI, so it runs on pushes to main and on demand.
+on:
+  push:
+    branches: [main, master]
+  workflow_dispatch:
+
+concurrency:
+  group: migrations-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  migrate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Prepare Android SDK
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "build-tools;35.0.0" > /dev/null
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.10.2"
+      # the schema of version 9 was never committed: build it once from the last commit that had version 9 (4.7.0)
+      - name: Schema of version 9 (baseline)
+        run: |
+          git worktree add ../baseline a271f38
+          gradle -p ../baseline :app:kspDebugKotlin --no-daemon
+          mkdir -p app/schemas
+          cp -r ../baseline/app/schemas/. app/schemas/
+          ls -R app/schemas
+      - name: Schema of this version
+        run: gradle :app:kspDebugKotlin --no-daemon
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Migration tests on an emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 30
+          arch: x86_64
+          target: default
+          disable-animations: true
+          script: gradle :app:connectedDebugAndroidTest --no-daemon
+      - name: Keep the schemas
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: room-schemas-migrations
+          path: app/schemas
