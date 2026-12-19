@@ -106,7 +106,7 @@ object Notifier {
         val b = NotificationCompat.Builder(ctx, CHANNEL_LIVE)
             .setSmallIcon(R.drawable.ic_stat_task)
             // some phones draw the countdown right against the end of the title when expanded: leave a gap
-            .setContentTitle(task.title + " \u2014")
+            .setContentTitle(task.title + "\u00A0\u00A0\u00A0")
             .setContentText(if (timeStr != null) "Due at $timeStr" else "Due soon")
             .setCategory(NotificationCompat.CATEGORY_PROGRESS)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)

@@ -29,6 +29,7 @@ object ReleaseNotes {
                 "Settings, About rows are even: a title with one short line under it.",
                 "The live countdown and Focus timer no longer sit hard against the end of the title when the notification is expanded.",
                 "A focus session that was finished but could not be saved (the app was stopped at the wrong moment) is now kept and saved the next time Cadence starts.",
+                "A phone-calendar event that could not be written (for example the permission was missing at that moment) is remembered and added later, without you doing anything.",
                 "Weekly habit reminders follow your week-start setting.",
             ),
         ),

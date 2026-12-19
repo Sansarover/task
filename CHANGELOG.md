@@ -15,6 +15,8 @@ Reliability work from the product spec (P0), plus issue #26.
 - Room schema export on, test dependencies (Robolectric) added; new tests for recurrence, completion, reminder firing, habits, restore and timers (R07).
 - Permissions page: next armed reminder and last shown reminder (R08). Live/Focus notification titles get a trailing gap so the chronometer is not flush against them when expanded (#26 feedback).
 - Focus sessions are queued in `cadence_focus` before the Room insert and flushed on app start and boot; duplicates are skipped; `abandon()` clears the queue (R05).
+- Calendar events that failed to write are queued in `cadence_calendar_retry` and retried from rescheduleAll (app start, boot, 30-minute worker); success, opt-out, completion or deletion removes them (R01).
+- Notification title ends with three no-break spaces so the system chronometer is not flush against it.
 - Failures that were swallowed silently are noted in Settings, About, Recent activity (R08, first step).
 
 ## 4.6.2 (2026-12-17)

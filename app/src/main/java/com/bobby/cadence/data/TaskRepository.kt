@@ -119,18 +119,25 @@ class TaskRepository(
      * Returns false only when the user wanted an event but it could not be written.
      */
     suspend fun syncCalendar(t: Task, want: Boolean): Boolean = withContext(Dispatchers.IO) {
+        val ok = syncCalendarOnce(t, want)
+        // an event that was wanted but could not be written is remembered and tried again later
+        if (want && !ok && t.dueDate != null) CalendarRetry.add(ctx, t.id) else CalendarRetry.remove(ctx, t.id)
+        ok
+    }
+
+    private suspend fun syncCalendarOnce(t: Task, want: Boolean): Boolean = run {
         val existing = t.calendarEventId
         if (!want) {
             if (existing != null) {
                 CalendarBridge.delete(ctx, existing)
                 dao.update(t.copy(calendarEventId = null))
             }
-            return@withContext true
+            return@run true
         }
-        if (t.dueDate == null || !CalendarBridge.canWrite(ctx)) return@withContext false
-        if (existing != null && CalendarBridge.update(ctx, existing, t)) return@withContext true
-        val cal = CalendarBridge.chooseCalendar(ctx, prefs.state.value.calendarId) ?: return@withContext false
-        val id = CalendarBridge.insert(ctx, t, cal.id) ?: return@withContext false
+        if (t.dueDate == null || !CalendarBridge.canWrite(ctx)) return@run false
+        if (existing != null && CalendarBridge.update(ctx, existing, t)) return@run true
+        val cal = CalendarBridge.chooseCalendar(ctx, prefs.state.value.calendarId) ?: return@run false
+        val id = CalendarBridge.insert(ctx, t, cal.id) ?: return@run false
         dao.update(t.copy(calendarEventId = id))
         true
     }
@@ -385,9 +392,20 @@ class TaskRepository(
         }
     }
 
+    /** Tries again the phone-calendar events that could not be written earlier (no permission yet, calendar busy). */
+    suspend fun retryCalendar() {
+        for (id in CalendarRetry.ids(ctx)) {
+            val t = dao.get(id)
+            if (t == null || t.completed || t.dueDate == null) { CalendarRetry.remove(ctx, id); continue }
+            if (!CalendarBridge.canWrite(ctx)) continue
+            try { syncCalendar(t, true) } catch (e: Exception) { com.bobby.cadence.data.Diagnostics.problem("adding to the phone calendar", e) }
+        }
+    }
+
     /** Re-arms every alarm. Never marks past reminders as shown, so [deliverMissed] can still see them. */
     suspend fun rescheduleAll() {
         Notifier.ensureChannel(ctx)
+        retryCalendar()
         for (t in dao.getAll()) if (!t.completed) scheduler.schedule(t, userEdit = false)
         try { habitRepo?.rescheduleAll() } catch (e: Exception) { }
         val s = prefs.state.value
