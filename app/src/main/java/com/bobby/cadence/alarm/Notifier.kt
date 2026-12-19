@@ -105,7 +105,8 @@ object Notifier {
         val snoozeMin = (ctx.applicationContext as com.bobby.cadence.CadenceApp).prefs.state.value.snoozeMin
         val b = NotificationCompat.Builder(ctx, CHANNEL_LIVE)
             .setSmallIcon(R.drawable.ic_stat_task)
-            .setContentTitle(task.title)
+            // some phones draw the countdown right against the end of the title when expanded: leave a gap
+            .setContentTitle(task.title + "\u2003\u2003")
             .setContentText(if (timeStr != null) "Due at $timeStr" else "Due soon")
             .setCategory(NotificationCompat.CATEGORY_PROGRESS)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)

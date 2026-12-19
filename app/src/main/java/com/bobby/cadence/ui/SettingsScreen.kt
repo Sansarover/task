@@ -912,6 +912,7 @@ private fun PermissionsPage(s: AppSettings, p: Perms, back: () -> Unit) {
                 ) { p.askOverlay() }
             }
         }
+        ReminderHealthGroup()
         SGroup(title = "Optional") {
             row {
                 StatusRow(
@@ -927,6 +928,31 @@ private fun PermissionsPage(s: AppSettings, p: Perms, back: () -> Unit) {
             row { ActionRow("Open Cadence in system settings") { p.openAppSettings() } }
             row { ActionRow("Notification settings") { p.openNotificationSettings() } }
         }
+    }
+}
+
+/** What Cadence itself knows about reminders: the next one it has armed and the last one it showed. */
+@Composable
+private fun ReminderHealthGroup() {
+    val ctx = LocalContext.current
+    var next by remember { mutableStateOf<Long?>(null) }
+    var loaded by remember { mutableStateOf(false) }
+    androidx.compose.runtime.LaunchedEffect(Unit) {
+        next = try {
+            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { (ctx.applicationContext as com.bobby.cadence.CadenceApp).repo.nextReminderAt() }
+        } catch (e: Exception) { null }
+        loaded = true
+    }
+    val is24 = android.text.format.DateFormat.is24HourFormat(ctx)
+    val fmt = java.time.format.DateTimeFormatter.ofPattern(if (is24) "EEE d MMM, HH:mm" else "EEE d MMM, h:mm a")
+    fun show(ms: Long) = java.time.Instant.ofEpochMilli(ms).atZone(java.time.ZoneId.systemDefault()).format(fmt)
+    val last = com.bobby.cadence.alarm.FiredLog.lastShown(ctx)
+    SGroup(
+        title = "What Cadence has set",
+        footer = "If the next reminder here is right but it does not show on time, the phone is holding it back: check the battery and autostart settings below.",
+    ) {
+        row { InfoRow("Next reminder", if (!loaded) "Checking…" else next?.let { show(it) } ?: "None set") }
+        row { InfoRow("Last one shown", last?.let { show(it) } ?: "None in the last 3 days") }
     }
 }
 

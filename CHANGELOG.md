@@ -13,6 +13,7 @@ Reliability work from the product spec (P0), plus issue #26.
 - Task row: date/time strikethrough keyed on the current completed state (a bare `remember` had captured the first value). About rows evened.
 - Restore takes a private safety copy first, runs in one transaction, drops a running timer, and Settings, Data can undo it; backup files are written before the old one is removed, newest 7 kept (R06).
 - Room schema export on, test dependencies (Robolectric) added; new tests for recurrence, completion, reminder firing, habits, restore and timers (R07).
+- Permissions page: next armed reminder and last shown reminder (R08). Live/Focus notification titles get a trailing gap so the chronometer is not flush against them when expanded (#26 feedback).
 - Failures that were swallowed silently are noted in Settings, About, Recent activity (R08, first step).
 
 ## 4.6.2 (2026-12-17)

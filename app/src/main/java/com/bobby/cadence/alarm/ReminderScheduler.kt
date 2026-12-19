@@ -161,6 +161,9 @@ object FiredLog {
         sp(ctx).edit().putLong(key(id, idx, at), System.currentTimeMillis()).apply()
     }
 
+    /** When a reminder last showed (epoch millis), or null if the log is empty. */
+    fun lastShown(ctx: Context): Long? = sp(ctx).all.values.filterIsInstance<Long>().maxOrNull()
+
     /** Forget entries older than three days. */
     fun prune(ctx: Context) {
         val cut = System.currentTimeMillis() - 3 * 86_400_000L

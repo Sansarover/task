@@ -317,6 +317,10 @@ class TaskRepository(
         Notifier.dismissLive(ctx, id)
     }
 
+    /** The next reminder that is armed for an open task, for the Permissions page. */
+    suspend fun nextReminderAt(): Long? =
+        dao.getAll().filter { !it.completed }.flatMap { scheduler.triggerTimes(it) }.minOfOrNull { it.second }
+
     suspend fun onReminderFired(id: Long, idx: Int, at: Long = 0L) {
         val t = dao.get(id) ?: return
         if (t.completed) return
