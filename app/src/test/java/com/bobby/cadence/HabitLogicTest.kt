@@ -80,7 +80,7 @@ class HabitRepeatReminderTest {
     }
 
     @Test fun raisingTheGoalDoesNotUndoPastDays() {
-        val h = Habit(id = 3, name = "Water", kind = Habit.COUNT, goal = 8, createdAt = made)
+        val h = Habit(id = 3, name = "Water", kind = Habit.COUNT, goal = 8)
         val metOldGoal = com.bobby.cadence.data.HabitLog(3, 100, 6, goal = 6)
         val fellShort = com.bobby.cadence.data.HabitLog(3, 101, 4, goal = 6)
         val m = HabitLogic.effective(h, listOf(metOldGoal, fellShort))
@@ -89,14 +89,14 @@ class HabitRepeatReminderTest {
     }
 
     @Test fun loweringTheGoalDoesNotRewritePastDays() {
-        val h = Habit(id = 3, name = "Water", kind = Habit.COUNT, goal = 4, createdAt = made)
+        val h = Habit(id = 3, name = "Water", kind = Habit.COUNT, goal = 4)
         val fellShort = com.bobby.cadence.data.HabitLog(3, 101, 5, goal = 8)
         val m = HabitLogic.effective(h, listOf(fellShort))
         assertEquals(false, HabitLogic.isDone(h, m.getValue(101)))
     }
 
     @Test fun marksWithoutAGoalUseTheCurrentOne() {
-        val h = Habit(id = 3, name = "Water", kind = Habit.COUNT, goal = 8, createdAt = made)
+        val h = Habit(id = 3, name = "Water", kind = Habit.COUNT, goal = 8)
         val m = HabitLogic.effective(h, listOf(com.bobby.cadence.data.HabitLog(3, 100, 6)))
         assertEquals(false, HabitLogic.isDone(h, m.getValue(100)))
     }
