@@ -55,6 +55,12 @@ class HabitRepository(private val ctx: Context, private val dao: HabitDao) {
 
     /** Sets what was done on [day]. Zero removes the mark. */
     suspend fun setCount(h: Habit, day: LocalDate, count: Int) {
+        if (count == HabitLogic.SKIPPED) {
+            dao.setLog(HabitLog(h.id, day.toEpochDay(), 0, HabitLogic.goalOf(h), skipped = true))
+            if (day == LocalDate.now()) HabitReminders.dismiss(ctx, h.id)
+            poke()
+            return
+        }
         val n = count.coerceIn(0, 999)
         if (n == 0) dao.clearLog(h.id, day.toEpochDay()) else dao.setLog(HabitLog(h.id, day.toEpochDay(), n, HabitLogic.goalOf(h)))
         if (day == LocalDate.now() && HabitLogic.isDone(h, n)) HabitReminders.dismiss(ctx, h.id)
@@ -64,7 +70,7 @@ class HabitRepository(private val ctx: Context, private val dao: HabitDao) {
     /** A tick-off habit flips between done and not done; a counting habit goes up by [delta] (down for a negative one, never below zero). */
     suspend fun bump(h: Habit, day: LocalDate, delta: Int) {
         val have = dao.getLog(h.id, day.toEpochDay())?.count ?: 0
-        setCount(h, day, if (h.kind == Habit.CHECK) (if (have > 0) 0 else 1) else have + delta)
+        setCount(h, day, if (h.kind == Habit.CHECK) (if (have > 0) 0 else 1) else (have + delta).coerceAtLeast(0))
     }
 
     /** What the reminder needs to know: has the habit been done today (or, for a per-week habit, is the week already complete)? */

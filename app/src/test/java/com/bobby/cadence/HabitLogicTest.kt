@@ -100,4 +100,39 @@ class HabitRepeatReminderTest {
         val m = HabitLogic.effective(h, listOf(com.bobby.cadence.data.HabitLog(3, 100, 6)))
         assertEquals(false, HabitLogic.isDone(h, m.getValue(100)))
     }
+
+    private val skipToday = LocalDate.of(2026, 12, 9)
+
+    @Test fun aSkippedDayNeitherBreaksNorCountsInAStreak() {
+        val h = Habit(id = 4, name = "Run", createdAt = 0L)
+        val m = mapOf(
+            skipToday.toEpochDay() to 1,
+            skipToday.minusDays(1).toEpochDay() to HabitLogic.SKIPPED,
+            skipToday.minusDays(2).toEpochDay() to 1,
+        )
+        assertEquals(2, HabitLogic.streak(h, m, skipToday, true, ZoneId.of("UTC")))
+    }
+
+    @Test fun aSkippedDayIsLeftOutOfTheRate() {
+        val h = Habit(id = 4, name = "Run", createdAt = skipToday.minusDays(3).atStartOfDay(ZoneId.of("UTC")).toInstant().toEpochMilli())
+        val m = mapOf(
+            skipToday.minusDays(3).toEpochDay() to 1,
+            skipToday.minusDays(2).toEpochDay() to HabitLogic.SKIPPED,
+            skipToday.minusDays(1).toEpochDay() to 1,
+            skipToday.toEpochDay() to 1,
+        )
+        assertEquals(100, HabitLogic.rate30(h, m, skipToday, ZoneId.of("UTC")))
+    }
+
+    @Test fun aSkippedTodayIsNotDue() {
+        val h = Habit(id = 4, name = "Run", createdAt = 0L)
+        assertEquals(false, HabitLogic.dueToday(h, mapOf(skipToday.toEpochDay() to HabitLogic.SKIPPED), skipToday, true))
+        assertEquals(true, HabitLogic.dueToday(h, emptyMap(), skipToday, true))
+    }
+
+    @Test fun skippedMarksAreMappedToTheSentinel() {
+        val h = Habit(id = 4, name = "Run", createdAt = 0L)
+        val m = HabitLogic.effective(h, listOf(com.bobby.cadence.data.HabitLog(4, 100, 0, 1, skipped = true)))
+        assertEquals(HabitLogic.SKIPPED, m.getValue(100))
+    }
 }

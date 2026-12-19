@@ -33,6 +33,7 @@ object ReleaseNotes {
                 "Skipping a repeat from a stale screen (a second tap, or after the task was finished) no longer moves it twice or overwrites a newer edit.",
                 "Settings, Permissions also shows when reminders were last re-armed, how many problems were noted, and has a Send a test reminder button.",
                 "Changing a habit's goal no longer rewrites its past: a day that met the old goal stays done, and one that fell short stays not done. Older marks keep using the current goal.",
+                "Habits: Skip today (in a habit's page) marks a day as skipped on purpose. It does not break the streak, is left out of the 30-day rate, and stops the reminder. The 15-week grid now tells missed (dark), skipped (grey) and not-planned days (outline) apart.",
                 "Weekly habit reminders follow your week-start setting.",
             ),
         ),

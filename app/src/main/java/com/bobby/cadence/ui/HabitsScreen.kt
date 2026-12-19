@@ -241,7 +241,7 @@ private fun HabitRow(
     onEdit: (Habit) -> Unit,
     onOpen: (Habit) -> Unit,
 ) {
-    val count = logs[today.toEpochDay()] ?: 0
+    val count = (logs[today.toEpochDay()] ?: 0).coerceAtLeast(0)
     val done = HabitLogic.isDone(h, count)
     val streak = HabitLogic.streak(h, logs, today, mondayFirst)
     val offToday = !HabitLogic.dueToday(h, logs, today, mondayFirst) && !done
@@ -394,7 +394,8 @@ private fun HabitDetail(
     onSetCount: (Habit, LocalDate, Int) -> Unit,
     onBump: (Habit, LocalDate, Int) -> Unit,
 ) {
-    val count = logs[today.toEpochDay()] ?: 0
+    val count = (logs[today.toEpochDay()] ?: 0).coerceAtLeast(0)
+    val skippedToday = HabitLogic.isSkipped(logs, today)
     val done = HabitLogic.isDone(h, count)
     val streak = HabitLogic.streak(h, logs, today, mondayFirst)
     val best = HabitLogic.best(h, logs, today, mondayFirst)
@@ -433,16 +434,28 @@ private fun HabitDetail(
         // the last 15 weeks
         Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(C.Card).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text("LAST 15 WEEKS", color = C.Faint, style = MaterialTheme.typography.labelSmall)
+            Text("Dark: missed. Grey: skipped on purpose. Outline: not planned that day.", color = C.Faint, style = MaterialTheme.typography.labelSmall)
             val first = HabitLogic.weekStart(today, mondayFirst).minusWeeks(14)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 for (w in 0L..14L) {
                     Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                         for (dd in 0L..6L) {
                             val d = first.plusWeeks(w).plusDays(dd)
-                            val c = if (d.isAfter(today)) -1 else (logs[d.toEpochDay()] ?: 0)
+                            val future = d.isAfter(today)
+                            val skipped = !future && HabitLogic.isSkipped(logs, d)
+                            val c = if (future || skipped) 0 else (logs[d.toEpochDay()] ?: 0)
+                            // done: green by how much; missed: dark; skipped: grey; not planned that day: an empty outline
+                            val offDay = !future && !skipped && c == 0 && !HabitLogic.scheduledOn(h, d)
                             Box(
                                 Modifier.size(15.dp).clip(RoundedCornerShape(4.dp))
-                                    .background(if (c < 0) Color.Transparent else habitLevelColor(HabitLogic.level(h, c))),
+                                    .background(
+                                        when {
+                                            future || offDay -> Color.Transparent
+                                            skipped -> C.Faint.copy(alpha = 0.55f)
+                                            else -> habitLevelColor(HabitLogic.level(h, c))
+                                        },
+                                    )
+                                    .then(if (offDay) Modifier.border(1.dp, C.Divider, RoundedCornerShape(4.dp)) else Modifier),
                             )
                         }
                     }
@@ -486,6 +499,13 @@ private fun HabitDetail(
                 }
                 Text(label, color = if (done && h.kind != Habit.COUNT) C.Dim else C.AccentOn, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
             }
+        }
+        if (!done) {
+            Text(
+                if (skippedToday) "Skipped today. Tap to undo" else "Skip today",
+                color = C.Dim, style = MaterialTheme.typography.bodyMedium, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                modifier = Modifier.fillMaxWidth().clip(CircleShape).tap { onSetCount(h, today, if (skippedToday) 0 else HabitLogic.SKIPPED) }.padding(vertical = 12.dp),
+            )
         }
         Spacer(Modifier.height(24.dp))
     }
@@ -788,7 +808,7 @@ fun HabitStrip(
         Text("HABITS", color = C.Faint, style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(start = 16.dp, top = 8.dp, bottom = 2.dp))
         due.forEach { h ->
             val m = byHabit[h.id] ?: emptyMap()
-            val count = m[today.toEpochDay()] ?: 0
+            val count = (m[today.toEpochDay()] ?: 0).coerceAtLeast(0)
             val done = HabitLogic.isDone(h, count)
             Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 DoneButton(h, count, done, 32.dp) {

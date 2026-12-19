@@ -102,7 +102,7 @@ object WidgetData {
             val logs = app.habits.allLogs().groupBy { it.habitId }
             app.habits.allHabits().mapNotNull { h ->
                 val map = com.bobby.cadence.data.HabitLogic.effective(h, logs[h.id] ?: emptyList())
-                val n = map[todayEpoch] ?: 0
+                val n = (map[todayEpoch] ?: 0).coerceAtLeast(0)
                 val isDone = com.bobby.cadence.data.HabitLogic.isDone(h, n)
                 val due = com.bobby.cadence.data.HabitLogic.dueToday(h, map, today, true)
                 if (!due && !isDone) return@mapNotNull null

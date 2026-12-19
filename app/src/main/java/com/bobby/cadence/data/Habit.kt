@@ -60,6 +60,8 @@ data class HabitLog(
     val count: Int,
     /** The goal that applied when this day was logged; 0 = not recorded (older marks), so the current goal is used. */
     val goal: Int = 0,
+    /** A day the person chose to skip (travel, illness): it neither counts as done nor as missed. */
+    val skipped: Boolean = false,
 )
 
 @Dao

@@ -35,4 +35,17 @@ class MigrationTest {
             assertEquals(20001L, c.getLong(0)); assertEquals(2, c.getInt(1)); assertEquals(0, c.getInt(2))
         }
     }
+
+    @Test fun skippedColumnStartsFalseAndTheWholeChainRuns() {
+        helper.createDatabase(name, 9).apply {
+            execSQL("INSERT INTO habit_logs (habitId, day, count) VALUES (1, 20000, 6)")
+            close()
+        }
+        val db = helper.runMigrationsAndValidate(name, 11, true, AppDatabase.MIGRATION_9_10, AppDatabase.MIGRATION_10_11)
+        db.query("SELECT count, goal, skipped FROM habit_logs").use { c ->
+            assertEquals(1, c.count)
+            c.moveToFirst()
+            assertEquals(6, c.getInt(0)); assertEquals(0, c.getInt(1)); assertEquals(0, c.getInt(2))
+        }
+    }
 }

@@ -18,6 +18,7 @@ object HabitLogic {
     fun effective(h: Habit, logs: List<HabitLog>): Map<Long, Int> {
         val now = goalOf(h)
         return logs.associate { l ->
+            if (l.skipped) return@associate l.day to SKIPPED
             val then = if (l.goal > 0) l.goal else now
             l.day to if (l.count >= then) maxOf(l.count, now) else minOf(l.count, (now - 1).coerceAtLeast(0))
         }
@@ -27,6 +28,11 @@ object HabitLogic {
         val byId = habits.associateBy { it.id }
         return logs.groupBy { it.habitId }.mapValues { e -> byId[e.key]?.let { effective(it, e.value) } ?: e.value.associate { it.day to it.count } }
     }
+
+    /** In a counts map, this value marks a day skipped on purpose: not done, not missed. */
+    const val SKIPPED = -1
+
+    fun isSkipped(logs: Map<Long, Int>, day: LocalDate): Boolean = logs[day.toEpochDay()] == SKIPPED
 
     fun goalOf(h: Habit): Int = if (h.kind == Habit.COUNT) h.goal.coerceAtLeast(1) else 1
 
@@ -74,10 +80,10 @@ object HabitLogic {
             return n
         }
         var d = today
-        if (scheduledOn(h, d) && !doneOn(h, logs, d)) d = d.minusDays(1)
+        if (scheduledOn(h, d) && !isSkipped(logs, d) && !doneOn(h, logs, d)) d = d.minusDays(1)
         var n = 0
         while (!d.isBefore(first)) {
-            if (scheduledOn(h, d)) {
+            if (scheduledOn(h, d) && !isSkipped(logs, d)) {
                 if (doneOn(h, logs, d)) n++ else break
             }
             d = d.minusDays(1)
@@ -109,7 +115,7 @@ object HabitLogic {
         var d = first
         var run = 0
         while (!d.isAfter(today)) {
-            if (scheduledOn(h, d)) {
+            if (scheduledOn(h, d) && !isSkipped(logs, d)) {
                 if (doneOn(h, logs, d)) {
                     run++
                     best = maxOf(best, run)
@@ -138,7 +144,7 @@ object HabitLogic {
             val isDone = doneOn(h, logs, d)
             if (h.schedule == Habit.PER_WEEK) {
                 if (isDone) done++
-            } else if (scheduledOn(h, d)) {
+            } else if (scheduledOn(h, d) && !isSkipped(logs, d)) {
                 // today is still open: count it only once it is done
                 if (d != today || isDone) planned++
                 if (isDone) done++
@@ -156,7 +162,7 @@ object HabitLogic {
     /** Is this habit still something to do today? A per-week habit stops being due once its week's goal is met. */
     fun dueToday(h: Habit, logs: Map<Long, Int>, today: LocalDate, mondayFirst: Boolean = true): Boolean = when (h.schedule) {
         Habit.PER_WEEK -> doneOn(h, logs, today) || doneInWeek(h, logs, today, mondayFirst) < h.perWeek.coerceIn(1, 7)
-        else -> scheduledOn(h, today)
+        else -> scheduledOn(h, today) && !isSkipped(logs, today)
     }
 
     /** Short text under the name, like "Every day" or "Mon Wed Fri". */

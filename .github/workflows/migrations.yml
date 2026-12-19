@@ -29,13 +29,17 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "8.10.2"
-      # the schema of version 9 was never committed: build it once from the last commit that had version 9 (4.7.0)
-      - name: Schema of version 9 (baseline)
+      # old schemas were never committed: build each once from the last commit that had that version
+      # (9 = 4.7.0, a271f38; 10 = bb367d9)
+      - name: Schemas of the older versions (baselines)
         run: |
-          git worktree add ../baseline a271f38
-          gradle -p ../baseline :app:kspDebugKotlin --no-daemon
-          mkdir -p app/schemas
-          cp -r ../baseline/app/schemas/. app/schemas/
+          mkdir -p app/schemas/com.bobby.cadence.data.AppDatabase
+          for pair in "9 a271f38" "10 bb367d9"; do
+            set -- $pair
+            git worktree add "../baseline-$1" "$2"
+            gradle -p "../baseline-$1" :app:kspDebugKotlin --no-daemon
+            cp "../baseline-$1/app/schemas/com.bobby.cadence.data.AppDatabase/$1.json" app/schemas/com.bobby.cadence.data.AppDatabase/
+          done
           ls -R app/schemas
       - name: Schema of this version
         run: gradle :app:kspDebugKotlin --no-daemon
