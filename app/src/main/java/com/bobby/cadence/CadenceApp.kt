@@ -72,6 +72,7 @@ class CadenceApp : Application() {
                 repo.cleanup()
                 repo.rescheduleAll()
                 focus.onBoot()
+                focus.flushPendingSessions()
             } catch (e: Exception) {
             }
         }

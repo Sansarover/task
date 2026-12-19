@@ -28,6 +28,7 @@ object ReleaseNotes {
                 "Undoing a completed task no longer leaves its date and time crossed out.",
                 "Settings, About rows are even: a title with one short line under it.",
                 "The live countdown and Focus timer no longer sit hard against the end of the title when the notification is expanded.",
+                "A focus session that was finished but could not be saved (the app was stopped at the wrong moment) is now kept and saved the next time Cadence starts.",
                 "Weekly habit reminders follow your week-start setting.",
             ),
         ),

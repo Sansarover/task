@@ -21,6 +21,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.withLock
 
 /** Everything the focus timer needs, stored as plain timestamps so it survives the app being closed. */
 data class FocusState(
@@ -163,6 +164,7 @@ class FocusEngine(private val ctx: Context, private val dao: FocusDao, private v
     /** Drops the session without saving it (used when a restore replaces the data it belongs to). */
     @Synchronized
     fun abandon() {
+        synchronized(queueLock) { writeQueue(emptyList()) }
         if (!flow.value.active) return
         cancelAll()
         set(FocusState())
@@ -263,7 +265,50 @@ class FocusEngine(private val ctx: Context, private val dao: FocusDao, private v
             seconds = seconds, plannedSeconds = (s.plannedMs / 1000L).toInt(), mode = s.mode,
             tag = s.tag, taskId = s.taskId, taskTitle = s.taskTitle, completed = completed,
         )
-        scope.launch { try { dao.insert(row) } catch (e: Exception) { } }
+        // written down first, so a crash or a failed insert cannot lose the session: onBoot saves what is still queued
+        enqueue(row)
+        scope.launch { saveQueued(row) }
+    }
+
+    private val queueLock = Any()
+    private fun sameRow(a: FocusSession, b: FocusSession) =
+        a.startedAt == b.startedAt && a.seconds == b.seconds && a.taskId == b.taskId && a.mode == b.mode
+
+    private fun readQueue(): List<FocusSession> = try {
+        val arr = org.json.JSONArray(sp.getString(KEY_QUEUE, "[]"))
+        (0 until arr.length()).map { i ->
+            val o = arr.getJSONObject(i)
+            FocusSession(
+                startedAt = o.getLong("a"), seconds = o.getInt("s"), plannedSeconds = o.optInt("p"), mode = o.optInt("m"),
+                tag = o.optString("t"), taskId = o.optLong("k"), taskTitle = o.optString("n"), completed = o.optBoolean("c", true),
+            )
+        }
+    } catch (e: Exception) { emptyList() }
+
+    private fun writeQueue(list: List<FocusSession>) {
+        val arr = org.json.JSONArray()
+        for (r in list) arr.put(org.json.JSONObject().put("a", r.startedAt).put("s", r.seconds).put("p", r.plannedSeconds).put("m", r.mode)
+            .put("t", r.tag).put("k", r.taskId).put("n", r.taskTitle).put("c", r.completed))
+        sp.edit().putString(KEY_QUEUE, arr.toString()).commit()
+    }
+
+    private fun enqueue(row: FocusSession) = synchronized(queueLock) { writeQueue(readQueue() + row) }
+
+    /** Saves one queued row (unless the same one is already stored) and takes it off the queue. */
+    private val saveMutex = kotlinx.coroutines.sync.Mutex()
+
+    private suspend fun saveQueued(row: FocusSession) = saveMutex.withLock {
+        try {
+            if (dao.getAll().none { sameRow(it, row) }) dao.insert(row)
+            synchronized(queueLock) { writeQueue(readQueue().filterNot { sameRow(it, row) }) }
+        } catch (e: Exception) {
+            com.bobby.cadence.data.Diagnostics.problem("saving a focus session", e)
+        }
+    }
+
+    /** Saves any focus sessions that were finished but not stored (the app was stopped or the write failed). */
+    suspend fun flushPendingSessions() {
+        for (row in synchronized(queueLock) { readQueue() }) saveQueued(row)
     }
 
     private fun logIfLongEnough(s: FocusState, now: Long, completed: Boolean) {
@@ -432,6 +477,7 @@ class FocusEngine(private val ctx: Context, private val dao: FocusDao, private v
         const val ACTION_TOGGLE = "com.bobby.cadence.FOCUS_TOGGLE"
         const val ACTION_SKIP = "com.bobby.cadence.FOCUS_SKIP"
         const val ACTION_STOP = "com.bobby.cadence.FOCUS_STOP"
+        private const val KEY_QUEUE = "pending_sessions"
         private const val CH_RUN = "focus_running"
         private const val CH_ALERT = "focus_alert"
         private const val NOTIF_RUN = 7010
