@@ -50,6 +50,8 @@ object TimeDefaults {
     val EVENING: LocalTime = LocalTime.of(18, 0)
     val NIGHT: LocalTime = LocalTime.of(22, 0)
     val EOD: LocalTime = LocalTime.of(18, 0)
+    val AFTER_LUNCH: LocalTime = LocalTime.of(13, 0)
+    val BEDTIME: LocalTime = LocalTime.of(22, 30)
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -169,6 +171,12 @@ private object Rx {
     val timeHour = r("$TPRE\\b(\\d{1,2})\\s*$AMPM(?![a-z])")
     val timeAtBare = r("(?:@\\s*|\\bat\\s+)(\\d{1,2})(?![\\d:.]|\\s*(?:am|pm|a\\.m|p\\.m|st\\b|nd\\b|rd\\b|th\\b|%|kg|min|hr))")
     val noon = r("\\b(?:(?:at|by|around)\\s+)?(?:noon|midday|mid-day|lunch\\s?time)\\b")
+    val afterLunch = r("\\b(?:(?:at|by|around)\\s+)?after\\s+lunch(?:\\s?time)?\\b")
+    val bedtime = r("\\b(?:(?:at|by|around|before)\\s+)?(?:bed\\s?time|before\\s+(?:going\\s+to\\s+)?bed|at\\s+night\\s+before\\s+bed)\\b")
+    // "5pm to 6pm", "from 9 to 10:30am": a start time and how long it lasts
+    val timeRange = r("\\b(?:from\\s+)?(\\d{1,2})(?::(\\d{2}))?\\s*(am|pm|a\\.m\\.?|p\\.m\\.?)?\\s*(?:to|until|till|-|\u2013)\\s*(\\d{1,2})(?::(\\d{2}))?\\s*(am|pm|a\\.m\\.?|p\\.m\\.?)(?![a-z])")
+    val inWorkingDays = r("\\bin\\s+(\\d{1,2}|one|two|three|four|five|six|seven|eight|nine|ten)\\s+(?:working|work|business)\\s+days?\\b")
+    val lastDayOfMonth = r("\\b$REPEAT_PREFIX(?:on\\s+)?(?:the\\s+)?last\\s+day\\s+of\\s+(?:every|each)\\s+month\\b")
     val midnight = r("\\b(?:(?:at|by|around)\\s+)?midnight\\b")
     val eod = r("\\b(?:(?:by|at)\\s+)?(?:eod|eob|end\\s+of\\s+(?:the\\s+)?(?:day|business))\\b")
     val todWord = r("\\b(?:(this|every|each|at|in\\s+the|on\\s+the|during\\s+the)\\s+)?($TOD)\\b")
@@ -377,6 +385,9 @@ class TaskParser(private val clock: () -> LocalDateTime = { LocalDateTime.now() 
 
         fun parseRecurrence() {
             val found =
+                tryRec(Rx.lastDayOfMonth) {
+                    Recurrence(unit = RepeatUnit.MONTH, monthMode = MonthMode.DAY_OF_MONTH, dayOfMonth = 31)
+                } ||
                 tryRec(Rx.nthWeekday) { m ->
                     val nth = when (m.groupValues[1].lowercase(Locale.ROOT)) {
                         "1st", "first" -> 1
@@ -621,6 +632,20 @@ class TaskParser(private val clock: () -> LocalDateTime = { LocalDateTime.now() 
                 find(Rx.inDuration, TokenKind.DATE) { m -> applyDuration(sumDuration(m.groupValues[1])) } ||
                 find(Rx.durationLater, TokenKind.DATE) { m -> applyDuration(sumDuration(m.groupValues[1])) }
             if (ok) return
+            if (find(Rx.inWorkingDays, TokenKind.DATE) { m ->
+                    val n = numberOf(m.groupValues[1])?.toInt() ?: 0
+                    if (n <= 0) false
+                    else {
+                        var d = today
+                        var left = n
+                        while (left > 0) {
+                            d = d.plusDays(1)
+                            if (d.dayOfWeek != DayOfWeek.SATURDAY && d.dayOfWeek != DayOfWeek.SUNDAY) left--
+                        }
+                        date = d
+                        true
+                    }
+                }) return
             find(Rx.inDays, TokenKind.DATE) { m ->
                 val n = numberOf(m.groupValues[1])?.toLong() ?: 0L
                 val u = m.groupValues[2].lowercase(Locale.ROOT)
@@ -777,6 +802,26 @@ class TaskParser(private val clock: () -> LocalDateTime = { LocalDateTime.now() 
 
         fun parseTime() {
             var got = false
+            find(Rx.timeRange, TokenKind.TIME) { m ->
+                val endAp = m.groupValues[6].lowercase(Locale.ROOT).first()
+                val startAp = m.groupValues[3].lowercase(Locale.ROOT).firstOrNull() ?: endAp
+                fun h24(h: Int, ap: Char) = if (h == 12) (if (ap == 'p') 12 else 0) else if (ap == 'p') h + 12 else h
+                val sh = m.groupValues[1].toInt()
+                val eh = m.groupValues[4].toInt()
+                if (sh !in 1..12 || eh !in 1..12) return@find false
+                val sm = m.groupValues[2].ifEmpty { "0" }.toInt()
+                val em = m.groupValues[5].ifEmpty { "0" }.toInt()
+                if (sm > 59 || em > 59) return@find false
+                var start = h24(sh, startAp) * 60 + sm
+                val end = h24(eh, endAp) * 60 + em
+                // "11 to 1pm": no am/pm on the start, so it is the morning one
+                if (m.groupValues[3].isEmpty() && start >= end) start -= 12 * 60
+                val len = end - start
+                if (start < 0 || len !in 1..720) return@find false
+                if (time == null) setTime(start / 60, start % 60)
+                if (lengthMin == null) lengthMin = len
+                true
+            }
             if (!got) got = find(Rx.timeColon, TokenKind.TIME) { m ->
                 val hText = m.groupValues[1]
                 val h = hText.toInt()
@@ -830,6 +875,8 @@ class TaskParser(private val clock: () -> LocalDateTime = { LocalDateTime.now() 
                 ok
             }
             // keyword times; claimed even when an explicit time already exists, so they never leak into the title
+            find(Rx.afterLunch, TokenKind.TIME) { if (time == null) time = TimeDefaults.AFTER_LUNCH; true }
+            find(Rx.bedtime, TokenKind.TIME) { if (time == null) time = TimeDefaults.BEDTIME; true }
             find(Rx.noon, TokenKind.TIME) { if (time == null) time = TimeDefaults.NOON; true }
             find(Rx.midnight, TokenKind.TIME) {
                 if (time == null) { time = LocalTime.MIDNIGHT; midnightHint = true }

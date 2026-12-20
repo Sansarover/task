@@ -168,4 +168,36 @@ class TaskParserTest {
     fun plainWeeklyStillWorks() {
         assertEquals(com.bobby.cadence.data.RepeatUnit.WEEK, parser.parse("Water plants weekly").recurrence?.unit)
     }
+
+    @Test
+    fun aTimeRangeGivesAStartAndALength() {
+        val p = parser.parse("Meeting tomorrow 5pm to 6pm")
+        assertEquals(LocalTime.of(17, 0), p.time)
+        assertEquals(60, p.durationMin)
+        val q = parser.parse("Workshop from 9 to 10:30am")
+        assertEquals(LocalTime.of(9, 0), q.time)
+        assertEquals(90, q.durationMin)
+        assertEquals(LocalTime.of(11, 0), parser.parse("Class 11 to 1pm").time)
+    }
+
+    @Test
+    fun beforeBedAndAfterLunchUsePersonalTimes() {
+        assertEquals(LocalTime.of(22, 30), parser.parse("Read 20 pages before bed").time)
+        assertEquals(LocalTime.of(13, 0), parser.parse("Call Sam after lunch").time)
+    }
+
+    @Test
+    fun workingDaysSkipTheWeekend() {
+        // today is Sunday 8 November 2026
+        assertEquals(LocalDate.of(2026, 11, 10), parser.parse("Send invoice in 2 working days").date)
+        assertEquals(LocalDate.of(2026, 11, 9), parser.parse("Reply in 1 business day").date)
+    }
+
+    @Test
+    fun lastDayOfEveryMonth() {
+        val r = parser.parse("Pay rent last day of every month").recurrence
+        assertNotNull(r)
+        assertEquals(com.bobby.cadence.data.RepeatUnit.MONTH, r!!.unit)
+        assertEquals(31, r.dayOfMonth)
+    }
 }
