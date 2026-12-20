@@ -65,6 +65,16 @@ fun AboutPage(back: () -> Unit, onOpen: (SPage) -> Unit) {
             onDismissRequest = { showLog = false },
             containerColor = C.SurfaceHi,
             confirmButton = { TextButton(onClick = { showLog = false }) { Text("Close", color = C.Accent) } },
+            dismissButton = if (lines.isEmpty()) null else ({
+                TextButton(onClick = {
+                    val send = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+                        type = "text/plain"
+                        putExtra(android.content.Intent.EXTRA_SUBJECT, "Cadence activity")
+                        putExtra(android.content.Intent.EXTRA_TEXT, com.bobby.cadence.data.ActivityLog.toCsv(lines.asReversed()))
+                    }
+                    try { ctx.startActivity(android.content.Intent.createChooser(send, "Share activity").addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (e: Exception) {}
+                }) { Text("Share as CSV", color = C.Accent) }
+            }),
             title = { Text("Recent activity", color = C.Text) },
             text = {
                 Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {

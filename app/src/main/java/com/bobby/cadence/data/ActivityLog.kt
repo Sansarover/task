@@ -33,4 +33,14 @@ object ActivityLog {
     } catch (e: Exception) {
         emptyList()
     }
+
+    /** "time,event" rows (oldest first as given), quoted so commas in titles survive. */
+    fun toCsv(lines: List<String>): String = buildString {
+        append("time,event\n")
+        lines.forEach { l ->
+            val i = l.indexOf("  ")
+            val (t, e) = if (i > 0) l.substring(0, i) to l.substring(i + 2) else "" to l
+            append('"').append(t.replace("\"", "\"\"")).append("\",\"").append(e.replace("\"", "\"\"")).append("\"\n")
+        }
+    }
 }
