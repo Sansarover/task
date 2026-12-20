@@ -318,7 +318,7 @@ fun HomeScreen(vm: MainViewModel, command: LaunchCommand?) {
                     IconTap(Glyph.MENU, "Open menu", { scope.launch { drawer.open() } })
                     HomeSearch(filter.query, { vm.setQuery(it) }, Modifier.weight(1f))
                     IconTap(MicIcon, "Dictate a task", { micOpen = true })
-                    IconTap(Glyph.PLUS, "New task", { quickAdd = null; quickText = ""; quickOpen = true })
+                    IconTap(Glyph.GEAR, "Settings", { overlay = Overlay.SETTINGS })
                 }
 
                 val nextUp: Task? = if (filter.day == null && (filter.view == ViewKind.ALL || filter.view == ViewKind.TODAY)) {
@@ -354,7 +354,7 @@ fun HomeScreen(vm: MainViewModel, command: LaunchCommand?) {
                                 habits = habitList.filter { it.showOnTasks }, logs = habitLogs, today = today, mondayFirst = settings.weekStartMonday,
                                 onSetCount = { h, d, n -> vm.setHabitCount(h, d, n) },
                                 onOpen = { overlay = Overlay.HABITS },
-                                modifier = Modifier.padding(bottom = 10.dp).animateItem(),
+                                modifier = Modifier.padding(bottom = 0.dp).animateItem(),
                             )
                         }
                     }
@@ -560,29 +560,6 @@ fun HomeScreen(vm: MainViewModel, command: LaunchCommand?) {
             }
 
             // ---- tab bar ----
-            AnimatedVisibility(
-                visible = overlay != Overlay.TUTORIAL && !immersive,
-                enter = slideInVertically(tween(260)) { it } + fadeIn(tween(200)),
-                exit = slideOutVertically(tween(220)) { it } + fadeOut(tween(160)),
-                modifier = Modifier.align(Alignment.BottomCenter).zIndex(2f),
-            ) {
-                TabBar(
-                    selected = when (overlay) { Overlay.HABITS -> Tab.HABITS; Overlay.CALENDAR -> Tab.CALENDAR; Overlay.FOCUS -> Tab.FOCUS; Overlay.SETTINGS -> Tab.SETTINGS; else -> Tab.TASKS },
-                    focusRunning = focusState.active,
-                    tabs = Tab.visible(settings.hiddenPages),
-                    onSelect = { tab ->
-                        if (settings.haptics) haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                        when (tab) {
-                            Tab.TASKS -> overlay = Overlay.NONE
-                            Tab.HABITS -> overlay = Overlay.HABITS
-                            Tab.CALENDAR -> { calSelected = filter.day ?: today; overlay = Overlay.CALENDAR }
-                            Tab.FOCUS -> { focusTask = null; overlay = Overlay.FOCUS }
-                            Tab.SETTINGS -> overlay = Overlay.SETTINGS
-                        }
-                    },
-                )
-            }
-
             ToastStack(
                 toasts,
                 onRemove = { toasts.remove(it) },
