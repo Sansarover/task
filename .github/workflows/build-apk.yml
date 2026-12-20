@@ -1,4 +1,5 @@
 yaml
+38 lines
 name: Build Debug APK
 
 on:
