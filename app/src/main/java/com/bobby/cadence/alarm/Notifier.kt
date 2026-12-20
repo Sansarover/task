@@ -52,6 +52,23 @@ object Notifier {
         return NotifSounds.ensure(ctx, CHANNEL, "Task reminders", NotificationManager.IMPORTANCE_HIGH, chosenSound(ctx), longArrayOf(0, 250, 120, 250))
     }
 
+    private const val QUIET_CHANNEL = "task_reminders_quiet"
+
+    /** The channel for reminders that arrive during quiet hours: shown, but no sound, vibration or pop-up. */
+    fun quietChannel(ctx: Context): String {
+        val nm = ctx.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        if (nm.getNotificationChannel(QUIET_CHANNEL) == null) {
+            val ch = NotificationChannel(QUIET_CHANNEL, "Quiet reminders", NotificationManager.IMPORTANCE_LOW).apply {
+                description = "Reminders that arrive during your quiet hours"
+                setSound(null, null)
+                enableVibration(false)
+                lockscreenVisibility = android.app.Notification.VISIBILITY_PUBLIC
+            }
+            nm.createNotificationChannel(ch)
+        }
+        return QUIET_CHANNEL
+    }
+
     fun canPost(ctx: Context): Boolean = NotificationManagerCompat.from(ctx).areNotificationsEnabled()
 
     /** False when the "Task reminders" channel was switched off or turned down (no pop-up) in system settings. */
@@ -171,12 +188,15 @@ object Notifier {
         )
         val later = SnoozeTargets.smartLater()
         val body = if (task.notes.isBlank()) text else "$text\n${task.notes}"
-        val b = NotificationCompat.Builder(ctx, taskChannel(ctx))
+        val app = ctx.applicationContext as com.bobby.cadence.CadenceApp
+        val nowT = java.time.LocalTime.now()
+        val quiet = QuietHours.applies(app.prefs.state.value, task.priority, nowT.hour * 60 + nowT.minute)
+        val b = NotificationCompat.Builder(ctx, if (quiet) quietChannel(ctx) else taskChannel(ctx))
             .setSmallIcon(R.drawable.ic_stat_task)
             .setContentTitle(task.title)
             .setContentText(text)
             .setStyle(NotificationCompat.BigTextStyle().bigText(body))
-            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setPriority(if (quiet) NotificationCompat.PRIORITY_LOW else NotificationCompat.PRIORITY_HIGH)
             .setCategory(NotificationCompat.CATEGORY_REMINDER)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setColor((ctx.applicationContext as com.bobby.cadence.CadenceApp).prefs.state.value.let { com.bobby.cadence.ui.Accents.resolve(it.accent, it.accentSeed) }.main.toArgb())
@@ -191,8 +211,7 @@ object Notifier {
             .addAction(action(later.first, actionIntent(ctx, ACTION_SNOOZE, task.id, 0, later.second)))
 
         // High priority with the full-screen alarm switched on: the system opens the card over the lock screen
-        val app = ctx.applicationContext as com.bobby.cadence.CadenceApp
-        if (task.priority >= 3 && app.prefs.state.value.urgentFullScreen) {
+        if (!quiet && task.priority >= 3 && app.prefs.state.value.urgentFullScreen) {
             val full = PendingIntent.getActivity(
                 ctx, task.id.toInt() + 2_000_000,
                 Intent(ctx, UrgentActivity::class.java).putTask(task).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP),

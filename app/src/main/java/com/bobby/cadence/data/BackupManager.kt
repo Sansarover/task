@@ -203,6 +203,10 @@ object BackupManager {
         put("addToPhone", s.addToPhone)
         put("urgentFullScreen", s.urgentFullScreen)
         put("liveCountdownMin", s.liveCountdownMin)
+        put("quietHours", s.quietHours)
+        put("quietStartMin", s.quietStartMin)
+        put("quietEndMin", s.quietEndMin)
+        put("quietAllowHigh", s.quietAllowHigh)
         put("theme", s.theme)
         put("themeFollowSystem", s.themeFollowSystem)
         put("hiddenPages", s.hiddenPages)
@@ -270,6 +274,10 @@ object BackupManager {
             addToPhone = o.optBoolean("addToPhone", cur.addToPhone),
             urgentFullScreen = o.optBoolean("urgentFullScreen", cur.urgentFullScreen),
             liveCountdownMin = o.optInt("liveCountdownMin", cur.liveCountdownMin).coerceIn(0, 240),
+            quietHours = o.optBoolean("quietHours", cur.quietHours),
+            quietStartMin = o.optInt("quietStartMin", cur.quietStartMin).coerceIn(0, 1439),
+            quietEndMin = o.optInt("quietEndMin", cur.quietEndMin).coerceIn(0, 1439),
+            quietAllowHigh = o.optBoolean("quietAllowHigh", cur.quietAllowHigh),
             theme = o.optInt("theme", cur.theme).coerceIn(0, 5),
             themeFollowSystem = o.optBoolean("themeFollowSystem", cur.themeFollowSystem),
             hiddenPages = o.optString("hiddenPages", cur.hiddenPages),

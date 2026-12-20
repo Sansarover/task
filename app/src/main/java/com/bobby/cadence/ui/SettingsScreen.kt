@@ -535,6 +535,29 @@ private fun RemindersPage(s: AppSettings, is24: Boolean, onChange: ((AppSettings
                 ) { v -> onChange { it.copy(liveCountdownMin = v) } }
             }
         }
+        SGroup(
+            title = "Quiet hours",
+            footer = "Reminders that arrive in this window still show up, but without sound or vibration. Nothing is held back or lost.",
+        ) {
+            row { SwitchRow("Quiet hours", null, s.quietHours) { v -> onChange { it.copy(quietHours = v) } } }
+            if (s.quietHours) {
+                row {
+                    ChoiceRow(
+                        "Starts", "Reminders go quiet at",
+                        listOf(20 * 60 to "8 pm", 21 * 60 to "9 pm", 22 * 60 to "10 pm", 23 * 60 to "11 pm", 0 to "Midnight"),
+                        s.quietStartMin,
+                    ) { v -> onChange { it.copy(quietStartMin = v) } }
+                }
+                row {
+                    ChoiceRow(
+                        "Ends", "Sound comes back at",
+                        listOf(5 * 60 to "5 am", 6 * 60 to "6 am", 7 * 60 to "7 am", 8 * 60 to "8 am", 9 * 60 to "9 am"),
+                        s.quietEndMin,
+                    ) { v -> onChange { it.copy(quietEndMin = v) } }
+                }
+                row { SwitchRow("Let High priority through", "High priority tasks keep their sound", s.quietAllowHigh) { v -> onChange { it.copy(quietAllowHigh = v) } } }
+            }
+        }
         SGroup(title = "Morning summary", footer = "One quiet notification with what is due today. Skipped on days with nothing due.") {
             row { SwitchRow("Daily summary", null, s.summaryEnabled) { v -> onChange { it.copy(summaryEnabled = v) } } }
             if (s.summaryEnabled) row { NavRow("Time", Fmt.minutes(s.summaryTimeMin, is24)) { pickSummary = true } }

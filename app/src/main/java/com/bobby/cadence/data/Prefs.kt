@@ -129,6 +129,11 @@ data class AppSettings(
     val urgentFullScreen: Boolean = false,
     /** minutes before a High priority task with a time that a live countdown shows; 0 = off */
     val liveCountdownMin: Int = 0,
+    /** reminders that arrive in this window make no sound (they still show); High priority can be let through */
+    val quietHours: Boolean = false,
+    val quietStartMin: Int = 22 * 60,
+    val quietEndMin: Int = 7 * 60,
+    val quietAllowHigh: Boolean = true,
     /** the speech recogniser used for dictation (flattened component name); blank = the phone's default. Belongs to this phone. */
     val speechEngine: String = "",
     /** the look: an index into Themes.all (0 AMOLED black, 1 Dark, 2 Graphite, 3 Light, 4 Midnight, 5 Mocha) */
@@ -285,6 +290,10 @@ class Prefs(ctx: Context) {
             addToPhone = sp.getBoolean("addToPhone", d.addToPhone),
             urgentFullScreen = sp.getBoolean("urgentFullScreen", d.urgentFullScreen),
             liveCountdownMin = sp.getInt("liveCountdownMin", d.liveCountdownMin).coerceIn(0, 240),
+            quietHours = sp.getBoolean("quietHours", d.quietHours),
+            quietStartMin = sp.getInt("quietStartMin", d.quietStartMin).coerceIn(0, 1439),
+            quietEndMin = sp.getInt("quietEndMin", d.quietEndMin).coerceIn(0, 1439),
+            quietAllowHigh = sp.getBoolean("quietAllowHigh", d.quietAllowHigh),
             speechEngine = sp.getString("speechEngine", d.speechEngine) ?: "",
             theme = sp.getInt("theme", d.theme),
             themeFollowSystem = sp.getBoolean("themeFollowSystem", d.themeFollowSystem),
@@ -382,6 +391,10 @@ class Prefs(ctx: Context) {
             .putBoolean("addToPhone", n.addToPhone)
             .putBoolean("urgentFullScreen", n.urgentFullScreen)
             .putInt("liveCountdownMin", n.liveCountdownMin)
+            .putBoolean("quietHours", n.quietHours)
+            .putInt("quietStartMin", n.quietStartMin)
+            .putInt("quietEndMin", n.quietEndMin)
+            .putBoolean("quietAllowHigh", n.quietAllowHigh)
             .putString("speechEngine", n.speechEngine)
             .putInt("theme", n.theme)
             .putBoolean("themeFollowSystem", n.themeFollowSystem)

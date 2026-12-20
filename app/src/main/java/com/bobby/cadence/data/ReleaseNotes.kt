@@ -38,6 +38,7 @@ object ReleaseNotes {
                 "The Save button stays above the keyboard. Closing the editor with unsaved changes asks first; a new task's title and notes can be kept as a draft. Editing shows which fields you changed, and Duplicate makes a fresh copy (without the done state or a past date).",
                 "Quick add understands more: \"5pm to 6pm\" (a start time and a length), \"before bed\" (10:30 pm), \"after lunch\" (1 pm), \"in 2 working days\" and \"last day of every month\".",
                 "Quick add keeps what you typed if you close it before adding. Settings, Tasks has Keep adding: after you add a task the sheet stays open and empty for the next one.",
+                "Settings, Reminders has Quiet hours: reminders that arrive in the window you choose still show, but without sound or vibration; High priority can be let through. Nothing is held back.",
                 "Weekly habit reminders follow your week-start setting.",
             ),
         ),
