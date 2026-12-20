@@ -86,6 +86,8 @@ Version numbers: tag `vMAJOR.MINOR.PATCH`. Major for a data-format break or remo
 
 Pushes to `main` do not create a release. Dev builds are only a workflow artifact: Actions tab, open the run, download `Cadence-apk` (kept 14 days). Only a `v*` tag creates a release. If you really want a rolling pre-release, run the `Release build` workflow by hand with "publish_latest" ticked.
 
+To manually build both variants without publishing a release, run **Build APKs** from the Actions tab. Download `cadence-debug-apk` or `cadence-release-apk` from the workflow run. The release artifact uses the signing secrets above when configured; without them it is debug-signed and cannot update an app installed from a release-signed APK.
+
 ## 7. Before every release
 
 - [ ] `gradle :app:testDebugUnitTest` passes (CI does it for you)
