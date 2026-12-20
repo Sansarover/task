@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.consumeWindowInsets
@@ -316,7 +317,7 @@ fun HomeScreen(vm: MainViewModel, command: LaunchCommand?) {
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     IconTap(Glyph.MENU, "Open menu", { scope.launch { drawer.open() } })
-                    HomeSearch(filter.query, { vm.setQuery(it) }, Modifier.weight(1f))
+                    Spacer(Modifier.weight(1f))
                     IconTap(MicIcon, "Dictate a task", { micOpen = true })
                     IconTap(Glyph.GEAR, "Settings", { overlay = Overlay.SETTINGS })
                 }
@@ -330,7 +331,7 @@ fun HomeScreen(vm: MainViewModel, command: LaunchCommand?) {
                 LazyColumn(
                     state = listState,
                     modifier = Modifier.weight(1f).edgeFade(listState),
-                    contentPadding = PaddingValues(start = 12.dp, end = 12.dp, bottom = 96.dp),
+                    contentPadding = PaddingValues(start = 12.dp, end = 12.dp, bottom = 24.dp),
                     verticalArrangement = Arrangement.spacedBy(0.dp),
                 ) {
                     val activeProject = projectByUuid[filter.project]
@@ -571,7 +572,7 @@ fun HomeScreen(vm: MainViewModel, command: LaunchCommand?) {
             val fabLift by androidx.compose.animation.core.animateDpAsState(ToastSlot * toasts.size, androidx.compose.animation.core.tween(180), label = "fabLift")
             if (overlay == Overlay.NONE) {
                 Box(
-                    Modifier.align(Alignment.BottomEnd).zIndex(2f).padding(end = 34.dp, bottom = barTotal + 6.dp + fabLift)
+                    Modifier.align(Alignment.BottomEnd).zIndex(2f).padding(end = 34.dp, bottom = barTotal + 2.dp + fabLift)
                         .size(ControlSize).clip(CircleShape).accentFill(CircleShape)
                         .tap { quickAdd = null; quickText = ""; quickOpen = true },
                     contentAlignment = Alignment.Center,
