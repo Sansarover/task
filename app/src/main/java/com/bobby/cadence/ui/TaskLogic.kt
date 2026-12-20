@@ -95,7 +95,7 @@ object TaskLogic {
     fun matches(t: Task, f: UiFilter): Boolean {
         if (f.priority != null && t.priority != f.priority) return false
         val q = f.query.trim()
-        if (q.isNotEmpty() && !t.title.contains(q, true) && !t.notes.contains(q, true)) return false
+        if (q.isNotEmpty() && !FuzzySearch.matches(q, t.title) && !FuzzySearch.matches(q, t.notes)) return false
         return true
     }
 

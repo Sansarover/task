@@ -3,6 +3,7 @@
 Notable changes. Newest first. Versions follow [semantic versioning](https://semver.org): a change to the data format or a removed feature is a major version, a new feature is minor, a fix is patch.
 
 ## 4.7.0 (unreleased)
+- Editor: the sheet no longer slides under the status bar when Repeat opens; Notes is now a boxed field like the title. Search forgives small typos. Repeat text in the list is shorter (end date lives in the editor). Tapping "Next up in…" opens that task.
 Reliability work from the product spec (P0), plus issue #26.
 - Completion is decided by the stored row (conditional UPDATE) and written with its follow-up in one transaction (R01); snooze and reopen are conditional too.
 - Reminders: duplicate or stale alarms are dropped and the right ones re-armed (R02). New opt-in live countdown for High priority tasks with a time (`liveCountdownMin`), and the Focus and countdown notifications ask for Android 16 Live Update promotion via `android.requestPromotedOngoing` (manifest permission `POST_PROMOTED_NOTIFICATIONS`). Unverified on a device.

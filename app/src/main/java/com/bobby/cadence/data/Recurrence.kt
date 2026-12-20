@@ -49,6 +49,17 @@ fun ordinal(n: Int): String {
     return "$n$suffix"
 }
 
+/** Compact form for list rows: drops the end date / count (shown in the editor instead). */
+fun Recurrence.describeShort(): String {
+    val full = describe()
+    val cut = full.indexOf(", ")
+    // Only trim the trailing end/basis parts; weekday lists also use ", " so compare with the base.
+    val tailStart = listOf(", until ", ", after completion").map { full.indexOf(it) }.filter { it >= 0 }.minOrNull()
+    val timesStart = Regex(", \\d+ times?\\b").find(full)?.range?.first
+    val end = listOfNotNull(tailStart, timesStart).minOrNull()
+    return if (end == null || cut < 0) full else full.substring(0, end)
+}
+
 fun Recurrence.describe(): String {
     val base = when (unit) {
         RepeatUnit.DAY -> if (interval == 1) "Every day" else "Every $interval days"

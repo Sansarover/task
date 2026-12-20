@@ -343,7 +343,7 @@ fun HomeScreen(vm: MainViewModel, command: LaunchCommand?) {
                             onClose = { vm.resetFilter() },
                         )
                     } else item(key = "header") {
-                        Header(filter, home, today, nextUp, onPlan = if (showPlanLink) ({ planOpen = true }) else null, onClearDay = { vm.setDay(null) }, onClearPriority = { vm.setPriority(null) }, onClearQuery = { vm.setQuery("") })
+                        Header(filter, home, today, nextUp, onPlan = if (showPlanLink) ({ planOpen = true }) else null, onOpenNext = nextUp?.let { n -> { if (n.rule != null && !n.completed) recurring = n else editor = Draft.from(n) } }, onClearDay = { vm.setDay(null) }, onClearPriority = { vm.setPriority(null) }, onClearQuery = { vm.setQuery("") })
                     }
 
                     if (filter.project == null && filter.day == null && (filter.view == ViewKind.ALL || filter.view == ViewKind.TODAY) && filter.query.isBlank() &&
@@ -787,6 +787,7 @@ private fun Header(
     today: LocalDate,
     nextUp: Task?,
     onPlan: (() -> Unit)?,
+    onOpenNext: (() -> Unit)? = null,
     onClearDay: () -> Unit,
     onClearPriority: () -> Unit,
     onClearQuery: () -> Unit,
@@ -834,7 +835,7 @@ private fun Header(
                         }
                         if (home.totalToday > 0) add("${home.doneToday} of ${home.totalToday} done")
                     }.joinToString("  \u00B7  ")
-                    if (sub.isNotEmpty()) Text(sub, color = C.Faint, style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp))
+                    if (sub.isNotEmpty()) Text(sub, modifier = if (onOpenNext != null && nextUp?.time != null) Modifier.tap { onOpenNext() } else Modifier, color = C.Faint, style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp))
                     if (home.overdue > 0) Text("${home.overdue} overdue", color = C.Danger, style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp))
                 }
                 if (onPlan != null) {

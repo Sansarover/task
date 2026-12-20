@@ -79,6 +79,7 @@ import com.bobby.cadence.data.Fmt
 import com.bobby.cadence.data.Task
 import com.bobby.cadence.data.date
 import com.bobby.cadence.data.describe
+import com.bobby.cadence.data.describeShort
 import com.bobby.cadence.data.reminderOffsets
 import com.bobby.cadence.data.rule
 import com.bobby.cadence.data.time
@@ -341,7 +342,7 @@ private fun TimelineRow(
             if (project != null) parts += ("\u25CF " + project.first) to project.second
             if (steps != null && steps.second > 0) parts += "${steps.first}/${steps.second} steps" to (if (steps.first == steps.second) C.Done else C.Dim)
             task.durationMin?.let { parts += durText(it * 60) to C.Dim }
-            if (rule != null) parts += ("\u21BB " + rule.describe()) to C.Dim
+            if (rule != null) parts += ("\u21BB " + rule.describeShort()) to C.Dim
             if (!task.completed && streak >= 2) parts += "$streak in a row" to C.Accent
             if (!task.completed && task.notes.isNotBlank()) parts += task.notes.lineSequence().first() to C.Dim
             if (parts.isNotEmpty()) {

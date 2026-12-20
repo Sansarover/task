@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
@@ -378,6 +379,7 @@ fun EditorSheet(
     ModalBottomSheet(
         onDismissRequest = { if (dirty) confirmDiscard = true else onDismiss() },
         sheetState = sheet,
+        modifier = Modifier.statusBarsPadding(),
         containerColor = C.Surface,
         shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
         dragHandle = {
@@ -419,12 +421,15 @@ fun EditorSheet(
                         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
                     )
                 }
-                Box {
-                    if (d.notes.isEmpty()) Text("Notes", color = C.Faint, style = MaterialTheme.typography.bodyLarge)
+                Box(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(C.SurfaceHi)
+                        .border(1.dp, C.Stroke, RoundedCornerShape(16.dp)).padding(horizontal = 16.dp, vertical = 12.dp),
+                ) {
+                    if (d.notes.isEmpty()) Text("Add notes", color = C.Faint, style = MaterialTheme.typography.bodyLarge)
                     BasicTextField(
                         value = d.notes,
                         onValueChange = { d = d.copy(notes = it) },
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp),
                         textStyle = MaterialTheme.typography.bodyLarge.copy(color = C.Dim),
                         cursorBrush = SolidColor(C.Accent),
                         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
