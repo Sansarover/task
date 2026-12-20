@@ -24,6 +24,8 @@ data class AppSettings(
     val showCompleted: Boolean = true,
     val sort: SortMode = SortMode.SMART,
     val smartParsing: Boolean = true,
+    /** after adding a task the add sheet stays open and empty, for the next one */
+    val keepAdding: Boolean = false,
     val haptics: Boolean = true,
     /** full-screen card over any app / lock screen for Medium and High priority */
     val priorityOverlay: Boolean = true,
@@ -224,6 +226,7 @@ class Prefs(ctx: Context) {
             showCompleted = sp.getBoolean("showCompleted", d.showCompleted),
             sort = SortMode.entries.getOrNull(sp.getInt("sort", 0)) ?: SortMode.SMART,
             smartParsing = sp.getBoolean("smartParsing", d.smartParsing),
+            keepAdding = sp.getBoolean("keepAdding", d.keepAdding),
             haptics = sp.getBoolean("haptics", d.haptics),
             priorityOverlay = sp.getBoolean("priorityOverlay", d.priorityOverlay),
             font = sp.getInt("font", d.font),
@@ -320,6 +323,7 @@ class Prefs(ctx: Context) {
             .putBoolean("showCompleted", n.showCompleted)
             .putInt("sort", n.sort.ordinal)
             .putBoolean("smartParsing", n.smartParsing)
+            .putBoolean("keepAdding", n.keepAdding)
             .putBoolean("haptics", n.haptics)
             .putBoolean("priorityOverlay", n.priorityOverlay)
             .putInt("font", n.font)

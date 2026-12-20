@@ -373,6 +373,12 @@ private fun TasksPage(
                 ) { v -> onChange { it.copy(smartParsing = v) } }
             }
             row {
+                SwitchRow(
+                    "Keep adding", "After you add a task, the add sheet stays open and empty so you can type the next one",
+                    s.keepAdding,
+                ) { v -> onChange { it.copy(keepAdding = v) } }
+            }
+            row {
                 val engines = remember { Speech.engines(ctx) }
                 ChoiceRow(
                     "Voice input", "Which speech recogniser the mic uses. Pick an offline one if you have it installed",

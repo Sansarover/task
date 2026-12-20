@@ -22,6 +22,7 @@ Reliability work from the product spec (P0), plus issue #26.
 - Database version 11: `habit_logs.skipped` (migration 10→11). `HabitLogic.SKIPPED` sentinel in the counts map; streak, best, rate30, dueToday ignore skipped days. Heatmap shows missed/skipped/off-day distinctly (R04).
 - Editor (P1 T04): More options disclosure, pinned Save bar, discard/draft confirmation (`confirmValueChange` blocks swipe-dismiss while dirty), `EditorDraft` (title and notes of a new task), changed-fields line, Duplicate. Uncompiled UI; needs a device pass.
 - Parser (N01/N02): time ranges, before bed, after lunch, in N working days, last day of every month; tests added.
+- Quick add: `QuickDraft` (typed text kept until added), `keepAdding` setting (Prefs, backup, Settings → Tasks) for consecutive capture (T04).
 - Failures that were swallowed silently are noted in Settings, About, Recent activity (R08, first step).
 
 ## 4.6.2 (2026-12-17)

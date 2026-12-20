@@ -631,17 +631,21 @@ fun HomeScreen(vm: MainViewModel, command: LaunchCommand?) {
             onAdd = { d ->
                 // added from the calendar view: also written to the phone calendar
                 saveDraft(if ((quickAdd != null || settings.addToPhone) && !d.isEvent && d.date != null) d.copy(addToCalendar = true) else d)
-                quickOpen = false
-                quickAdd = null
-                quickEvent = false
+                if (!settings.keepAdding) {
+                    quickOpen = false
+                    quickAdd = null
+                    quickEvent = false
+                }
                 val whenText = d.date?.let { Fmt.date(it, today) + (d.time?.let { t -> " · " + Fmt.time(t, is24) } ?: "") }
                 say((if (d.isEvent) "Event added" else "Added") + (if (whenText != null) " · $whenText" else ""))
             },
             onAddMany = { ds ->
                 ds.forEach { saveDraft(if ((quickAdd != null || settings.addToPhone) && !it.isEvent && it.date != null) it.copy(addToCalendar = true) else it) }
-                quickOpen = false
-                quickAdd = null
-                quickEvent = false
+                if (!settings.keepAdding) {
+                    quickOpen = false
+                    quickAdd = null
+                    quickEvent = false
+                }
                 say("Added ${ds.size} tasks")
             },
             onMore = { d ->

@@ -197,6 +197,7 @@ object BackupManager {
         put("showCompleted", s.showCompleted)
         put("sort", s.sort.name)
         put("smartParsing", s.smartParsing)
+        put("keepAdding", s.keepAdding)
         put("haptics", s.haptics)
         put("priorityOverlay", s.priorityOverlay)
         put("addToPhone", s.addToPhone)
@@ -263,6 +264,7 @@ object BackupManager {
             showCompleted = o.optBoolean("showCompleted", cur.showCompleted),
             sort = SortMode.entries.firstOrNull { it.name == o.optString("sort") } ?: cur.sort,
             smartParsing = o.optBoolean("smartParsing", cur.smartParsing),
+            keepAdding = o.optBoolean("keepAdding", cur.keepAdding),
             haptics = o.optBoolean("haptics", cur.haptics),
             priorityOverlay = o.optBoolean("priorityOverlay", cur.priorityOverlay),
             addToPhone = o.optBoolean("addToPhone", cur.addToPhone),

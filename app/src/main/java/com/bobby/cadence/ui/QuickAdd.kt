@@ -177,7 +177,11 @@ fun QuickAddSheet(
     val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val parser = remember { TaskParser() }
     val hint = remember { ADD_HINTS.random() }
-    var value by remember { mutableStateOf(TextFieldValue(initialText, TextRange(initialText.length))) }
+    val draftCtx = androidx.compose.ui.platform.LocalContext.current
+    // what was typed and not added is kept, so closing the sheet by accident loses nothing
+    val startText = remember { if (initialText.isNotBlank() || asEvent) initialText else QuickDraft.load(draftCtx) }
+    var value by remember { mutableStateOf(TextFieldValue(startText, TextRange(startText.length))) }
+    LaunchedEffect(value.text) { if (!asEvent && initialText.isBlank()) QuickDraft.save(draftCtx, value.text) }
     val focus = remember { FocusRequester() }
     // task or event: the two round buttons next to Add switch it. Starts as the caller asked.
     var eventMode by remember { mutableStateOf(asEvent) }
@@ -375,6 +379,14 @@ fun QuickAddSheet(
                 }
             } else onAdd(finalDraft)
         }
+        QuickDraft.clear(draftCtx)
+        // "Keep adding": the sheet stays, empty, for the next one
+        if (settings.keepAdding && (m != null || canAdd)) {
+            value = TextFieldValue("")
+            dropped = emptySet()
+            keepOne = false
+            runCatching { focus.requestFocus() }
+        }
     }
 
     ModalBottomSheet(
@@ -514,7 +526,7 @@ fun QuickAddSheet(
             }
 
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                if (multi == null) Pill("More options", onClick = { if (canAdd) onMore(finalDraft) else onMore(finalDraft.copy(title = "")) })
+                if (multi == null) Pill("More options", onClick = { QuickDraft.clear(draftCtx); if (canAdd) onMore(finalDraft) else onMore(finalDraft.copy(title = "")) })
                 Spacer(Modifier.weight(1f))
                 ModeButton(Glyph.CHECK_CIRCLE, "Task", !eventMode) { eventMode = false }
                 ModeButton(Glyph.CALENDAR, "Event", eventMode) { eventMode = true }
@@ -644,4 +656,14 @@ private fun MultiPreview(
         }
         Spacer(Modifier.height(6.dp))
     }
+}
+
+/** The text typed into quick add and not added yet, kept on the phone only. */
+internal object QuickDraft {
+    private fun sp(ctx: android.content.Context) = ctx.getSharedPreferences("cadence_quick_draft", android.content.Context.MODE_PRIVATE)
+    fun save(ctx: android.content.Context, text: String) {
+        if (text.isBlank()) clear(ctx) else sp(ctx).edit().putString("text", text).apply()
+    }
+    fun load(ctx: android.content.Context): String = sp(ctx).getString("text", "").orEmpty()
+    fun clear(ctx: android.content.Context) { sp(ctx).edit().clear().apply() }
 }
